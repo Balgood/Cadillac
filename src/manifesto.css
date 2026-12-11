@@ -1,0 +1,45 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap');
+.manifesto-page{min-height:100vh;background:#292927;color:#f0eee9;font-family:'DM Sans',Arial,sans-serif;overflow:hidden;padding:0 clamp(22px,6.4vw,104px)}
+.manifesto-page *{box-sizing:border-box}
+.manifesto-nav{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(240,238,233,.13);font-family:'DM Mono',monospace}
+.manifesto-brand{display:flex;align-items:center;gap:10px;color:#f0eee9;text-decoration:none;font-size:11px;letter-spacing:1.5px}
+.manifesto-brand-mark{width:29px;height:29px;border:1px solid rgba(240,238,233,.55);border-radius:50%;display:grid;place-items:center;font:20px 'Playfair Display',serif}
+.manifesto-brand small{display:block;margin-top:4px;font-size:7px;letter-spacing:1.2px;color:#9c9a94}
+.manifesto-nav nav{display:flex;gap:32px}.manifesto-nav nav a,.manifesto-enter{font-size:9px;letter-spacing:.8px;color:#c8c6bf;text-decoration:none}
+.manifesto-enter{display:flex;align-items:center;gap:10px;border:1px solid rgba(240,238,233,.35);padding:12px 14px;color:#f0eee9}
+.manifesto-hero{min-height:800px;height:calc(100vh - 76px);max-height:1050px;position:relative;padding-top:clamp(55px,8vh,105px)}
+.manifesto-eyebrow,.closing-kicker{font:9px 'DM Mono',monospace;letter-spacing:1.8px;color:#aaa8a1}
+.manifesto-eyebrow span{display:inline-block;width:6px;height:6px;border-radius:50%;background:#d7d4ca;margin-right:10px;vertical-align:1px}
+.manifesto-eyebrow i{float:right;font-style:normal}
+.manifesto-hero h1{position:relative;z-index:2;margin:58px 0 0 22%;font:clamp(88px,15vw,220px)/.78 'Playfair Display',Georgia,serif;font-weight:400;letter-spacing:-.075em}
+.manifesto-hero h1 em,.principles-heading h2 em,.manifesto-closing h2 em{font-weight:400;color:#aaa8a1}
+.manifesto-intro{position:absolute;left:0;top:43%;max-width:230px;font:12px/1.8 'DM Sans',sans-serif;color:#d1cfc8}
+.manifesto-side-note{position:absolute;right:0;top:40%;width:190px;display:flex;flex-direction:column;gap:11px}
+.manifesto-side-note b{font:8px 'DM Mono',monospace;letter-spacing:1.2px;color:#b5b2aa}
+.manifesto-side-note span{font:11px/1.7 'DM Sans',sans-serif;color:#dedbd3}
+.manifesto-orbit{position:absolute;left:50%;top:57%;transform:translate(-50%,-50%);width:min(42vw,440px);aspect-ratio:1;display:grid;place-items:center}
+.orbit-ring{position:absolute;border:1px solid rgba(230,227,218,.2);border-radius:50%}
+.orbit-ring-one{inset:0}.orbit-ring-two{inset:13%;border-style:dashed;transform:rotate(-24deg)}
+.orbit-core{width:42%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#454541,#242422);box-shadow:inset 0 0 0 1px rgba(240,238,233,.3),0 25px 80px rgba(0,0,0,.25);font:clamp(80px,13vw,150px)/1 'Playfair Display',serif;color:#e8e5dc}
+.orbit-caption{position:absolute;bottom:-27px;font:8px 'DM Mono',monospace;letter-spacing:2px;color:#89877f}
+.manifesto-scroll{position:absolute;bottom:30px;left:0;font:8px 'DM Mono',monospace;letter-spacing:1.3px;color:#96948c}
+.manifesto-scroll span{margin-left:13px;font-size:14px}
+.manifesto-principles{display:grid;grid-template-columns:.8fr 1.2fr;gap:8vw;padding:110px 0 150px;border-top:1px solid rgba(240,238,233,.18)}
+.principles-heading>span{font:8px 'DM Mono',monospace;letter-spacing:1.5px;color:#9c9a92}
+.principles-heading h2{margin:35px 0 18px;font:clamp(54px,7vw,100px)/.95 'Playfair Display',serif;font-weight:400;letter-spacing:-.055em}
+.principles-heading p{max-width:240px;color:#aaa8a1;font-size:12px;line-height:1.8}
+.principles-list{display:grid;grid-template-columns:1fr 1fr;column-gap:60px;row-gap:100px;padding-top:45px}
+.manifesto-principle{position:relative;max-width:260px;padding-top:17px;border-top:1px solid rgba(240,238,233,.38)}
+.manifesto-principle:nth-child(even){margin-top:90px}
+.principle-number{font:8px 'DM Mono',monospace;letter-spacing:1.2px;color:#9c9a92}
+.manifesto-principle h2{margin:16px 0 10px;font:28px 'Playfair Display',serif;font-weight:400}
+.manifesto-principle p{margin:0;color:#bdbbb3;font-size:11px;line-height:1.8}
+.principle-marker{position:absolute;right:-10px;top:-3px;width:6px;height:6px;background:#e9e6de;border-radius:50%}
+.manifesto-closing{position:relative;padding:110px 0 125px;border-top:1px solid rgba(240,238,233,.18);text-align:center}
+.manifesto-closing h2{margin:38px 0 20px;font:clamp(58px,9vw,125px)/.9 'Playfair Display',serif;font-weight:400;letter-spacing:-.06em}
+.manifesto-closing p{color:#bdbbb3;font-size:12px;line-height:1.8}
+.manifesto-closing>a{display:inline-flex;align-items:center;gap:10px;margin-top:32px;padding:14px 18px;border:1px solid rgba(240,238,233,.4);color:#f0eee9;text-decoration:none;font:8px 'DM Mono',monospace;letter-spacing:1px}
+.manifesto-footer{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid rgba(240,238,233,.18);font:8px 'DM Mono',monospace;letter-spacing:1px;color:#918f88}
+.manifesto-footer a{color:#e7e4dc;text-decoration:none;font-size:10px}
+@media(max-width:760px){.manifesto-page{padding:0 20px}.manifesto-nav{height:65px}.manifesto-nav nav{display:none}.manifesto-enter{font-size:8px;padding:10px}.manifesto-hero{height:auto;min-height:770px;padding-top:55px}.manifesto-hero h1{margin:80px 0 0 2%;font-size:clamp(78px,19vw,142px)}.manifesto-intro{top:315px;max-width:175px;font-size:10px}.manifesto-side-note{top:315px;width:130px}.manifesto-side-note b{font-size:7px}.manifesto-side-note span{font-size:9px}.manifesto-orbit{top:67%;width:min(68vw,340px)}.orbit-core{font-size:100px}.manifesto-scroll{bottom:20px}.manifesto-principles{grid-template-columns:1fr;gap:28px;padding:75px 0 90px}.principles-heading h2{font-size:70px}.principles-heading p{max-width:300px}.principles-list{padding-top:18px;column-gap:25px;row-gap:55px}.manifesto-principle:nth-child(even){margin-top:55px}.manifesto-principle h2{font-size:23px}.manifesto-principle p{font-size:10px}.manifesto-closing{padding:85px 0}.manifesto-closing h2{font-size:clamp(55px,12vw,85px)}.manifesto-footer{flex-wrap:wrap;padding:18px 0;font-size:7px}.manifesto-footer span:nth-child(2){display:none}}
+@media(max-width:390px){.manifesto-page{padding:0 15px}.manifesto-hero{min-height:720px}.manifesto-hero h1{font-size:76px;margin-top:75px}.manifesto-intro{top:285px;max-width:150px;font-size:9px}.manifesto-side-note{top:285px;width:115px}.manifesto-side-note span{font-size:8px}.manifesto-orbit{top:67%}.principles-list{column-gap:18px}.manifesto-principle h2{font-size:20px}.manifesto-principle p{font-size:9px}}
