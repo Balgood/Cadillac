@@ -248,3 +248,11 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #a7c
 .history-export:hover:not(:disabled){border-color:#8ba9c2;color:#e2edf5}
 .history-export:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:600px){.history-actions{gap:6px}.history-retention{font-size:5.5px}.history-export{height:25px;padding:0 7px;font-size:6px}}
+
+
+/* Simulated stop-loss and take-profit controls */
+.sim-create .calc-input-grid label{min-width:0}
+.sim-create .calc-input-grid input{font-size:9px}
+.sim-create .calc-input-grid label:nth-child(4),.sim-create .calc-input-grid label:nth-child(5){grid-column:span 1}
+.sim-position-data{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:380px){.sim-create .calc-input-grid{gap:9px}.sim-create .calc-input-grid input{padding:0 6px;font-size:8px}}
