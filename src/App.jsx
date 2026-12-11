@@ -19,6 +19,7 @@ export default function App() {
   const [pair, setPair] = useState(PAIRS[0]);
   const [frame, setFrame] = useState('1H');
   const [ticker, setTicker] = useState(null);
+  const [derivatives, setDerivatives] = useState({ fundingRate: null, openInterest: null });
   const [markets, setMarkets] = useState([]);
   const [candles, setCandles] = useState([]);
   const [book, setBook] = useState({ asks: [], bids: [] });
@@ -75,6 +76,28 @@ export default function App() {
     load(); const id = setInterval(load, 20000);
     return () => { live = false; clearInterval(id); };
   }, [pair,frame]);
+
+  useEffect(() => {
+    let live = true;
+    const loadDerivatives = async () => {
+      try {
+        const [funding, interest] = await Promise.all([
+          getOKX(`https://www.okx.com/api/v5/public/funding-rate?instId=${pair}`),
+          getOKX(`https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=${pair}`)
+        ]);
+        if (!live) return;
+        setDerivatives({
+          fundingRate: funding[0]?.fundingRate != null ? Number(funding[0].fundingRate) * 100 : null,
+          openInterest: interest[0]?.oiCcy != null ? Number(interest[0].oiCcy) : (interest[0]?.oi != null ? Number(interest[0].oi) : null)
+        });
+      } catch {
+        if (live) setDerivatives({ fundingRate: null, openInterest: null });
+      }
+    };
+    loadDerivatives();
+    const id = setInterval(loadDerivatives, 30000);
+    return () => { live = false; clearInterval(id); };
+  }, [pair]);
 
   useEffect(() => {
     let live = true;
@@ -225,7 +248,7 @@ export default function App() {
     <section className="instrument-bar">
       <div className="instrument-name"><span className="coin-mark">{symbol(pair)}</span><div><b>{pair.replace('-SWAP','').replace('-',' / ')}</b><small>USDT PERPETUAL <span>·</span> LINEAR CONTRACT</small></div><ChevronDown size={14}/></div>
       <div className="instrument-price"><strong>{price(ticker?.last)}</strong><span className={change>=0?'positive':'negative'}>{change==null?'—':`${change>=0?'+':''}${change.toFixed(2)}%`} <small>24H</small></span></div>
-      <div className="instrument-meta"><Metric label="24H HIGH" value={price(ticker?.high24h)}/><Metric label="24H LOW" value={price(ticker?.low24h)}/><Metric label="VOLUME (USDT)" value={compact(ticker?.volCcy24h)}/><Metric label="OPEN INTEREST" value="—"/></div>
+      <div className="instrument-meta"><Metric label="24H HIGH" value={price(ticker?.high24h)}/><Metric label="24H LOW" value={price(ticker?.low24h)}/><Metric label="VOLUME (USDT)" value={compact(ticker?.volCcy24h)}/><Metric label="FUNDING RATE" value={derivatives.fundingRate == null ? "—" : `${derivatives.fundingRate >= 0 ? "+" : ""}${derivatives.fundingRate.toFixed(4)}%`}/><Metric label="OPEN INTEREST" value={derivatives.openInterest == null ? "—" : compact(derivatives.openInterest)}/></div>
     </section>
 
     <section className="main-grid" id="terminal">
