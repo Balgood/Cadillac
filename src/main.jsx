@@ -10,7 +10,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <PrivyProvider
       appId="cmxj9mrsn010u0hjieoluay9k"
       config={{
-        loginMethods: ["email", "wallet", "google"],
+        loginMethods: ["email", "wallet", "twitter"],
         appearance: { theme: "dark", accentColor: "#ad82ff", walletChainType: "ethereum" },
         defaultChain: base,
         supportedChains: [base],
