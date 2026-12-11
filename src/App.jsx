@@ -24,7 +24,20 @@ function money(value) {
   if (value === null || value === undefined || value === '') return '—';
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
-  return '
+  return '$' + (n < 0.0001 ? n.toFixed(8) : n < 1 ? n.toFixed(6) : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+}
+function normalizeToken(t, i) {
+  const name = valueAt(t, ['name','token.name','tokenName','metadata.name']) || 'Unknown token';
+  const symbol = valueAt(t, ['symbol','token.symbol','tokenSymbol','metadata.symbol']) || name.slice(0, 5).toUpperCase();
+  const price = valueAt(t, ['priceUsd','price.usd','market.priceUsd','market.price','pool.priceUsd','marketData.priceUsd']);
+  const change = valueAt(t, ['priceChange24h','change24h','market.priceChange24h','market.change24h','marketData.priceChange24h']);
+  const volume = valueAt(t, ['volume24h','volume24hUsd','market.volume24h','market.volume24hUsd','marketData.volume24hUsd']);
+  const address = valueAt(t, ['tokenAddress','address','token.address']);
+  const date = valueAt(t, ['deployedAt','createdAt','timestamp','deploymentTimestamp']);
+  const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
+  return { name:name, ticker:'$' + String(symbol).replace(/^\$/, ''), symbol:String(symbol).slice(0,1).toUpperCase(), price:money(price), change:change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%', volume:volume === null ? '—' : money(volume), date:parsedDate, address:address, hot:true, tone:['mint','silver','peach','violet','purple','blue'][i % 6] };
+}
+function scrollTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
