@@ -134,3 +134,18 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #a7c
   .chart-host{height:245px}
   .chart-legend{gap:6px;font-size:5.5px}
 }
+
+/* Public order book depth */
+.book-live{font:8px 'IBM Plex Mono',monospace;color:#62d6b0;letter-spacing:1px}
+.book-columns{display:flex;justify-content:space-between;padding:10px 14px 6px;color:#718598;font:7px 'IBM Plex Mono',monospace;letter-spacing:.7px}
+.book-side{padding:0 10px}
+.book-row{height:25px;position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 5px;font:8px 'IBM Plex Mono',monospace;overflow:hidden}
+.book-row i{position:absolute;right:0;top:2px;bottom:2px;opacity:.14;pointer-events:none}
+.book-side.asks .book-row i{background:#f07883}
+.book-side.bids .book-row i{background:#62d6b0}
+.book-row b,.book-row span{position:relative;z-index:1}
+.book-side.asks b{color:#f07883}.book-side.bids b{color:#62d6b0}.book-row span{color:#a9b7c4}
+.book-mid{margin:6px 14px;padding:8px 0;border-block:1px solid #293846;color:#dce7ef;font:600 12px 'IBM Plex Mono',monospace}
+.book-mid small{margin-left:7px;color:#72879a;font:7px 'IBM Plex Mono',monospace}
+.book-empty{padding:14px;text-align:center;color:#728598;font:8px 'IBM Plex Mono',monospace}
+@media(max-width:600px){.book-columns{padding-left:12px;padding-right:12px}.book-row{height:23px}.book-mid{margin-left:12px;margin-right:12px}}
