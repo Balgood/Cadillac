@@ -34,6 +34,7 @@ export default function App() {
   const [simFee, setSimFee] = useState('0.05');
   const [simStopLoss, setSimStopLoss] = useState('');
   const [simTakeProfit, setSimTakeProfit] = useState('');
+  const [simTrailingPct, setSimTrailingPct] = useState('');
   const [simAccount, setSimAccount] = useState(() => { try { const saved = JSON.parse(localStorage.getItem('cadillac-sim-v1')); return saved && Number.isFinite(saved.balance) && Array.isArray(saved.positions) ? { ...saved, history: Array.isArray(saved.history) ? saved.history : [] } : { balance: 10000, positions: [], history: [] }; } catch { return { balance: 10000, positions: [], history: [] }; } });
   const [simNotice, setSimNotice] = useState('');
   const [status, setStatus] = useState('Connecting to OKX');
@@ -148,12 +149,14 @@ export default function App() {
     if (margin > simAvailable) { setSimNotice('Insufficient available virtual margin.'); return; }
     const stopLoss = simStopLoss.trim() === '' ? null : Number(simStopLoss);
     const takeProfit = simTakeProfit.trim() === '' ? null : Number(simTakeProfit);
+    const trailingPct = simTrailingPct.trim() === '' ? null : Number(simTrailingPct);
+    if (trailingPct !== null && (!Number.isFinite(trailingPct) || trailingPct <= 0 || trailingPct >= 100)) { setSimNotice('Trailing stop distance must be greater than 0% and below 100%.'); return; }
     if ((stopLoss !== null && (!Number.isFinite(stopLoss) || stopLoss <= 0)) || (takeProfit !== null && (!Number.isFinite(takeProfit) || takeProfit <= 0))) { setSimNotice('Stop loss and take profit must be positive prices, or left blank.'); return; }
     if (simSide === 'LONG' && ((stopLoss !== null && stopLoss >= entry) || (takeProfit !== null && takeProfit <= entry))) { setSimNotice('For LONG: stop loss must be below entry and take profit above entry.'); return; }
     if (simSide === 'SHORT' && ((stopLoss !== null && stopLoss <= entry) || (takeProfit !== null && takeProfit >= entry))) { setSimNotice('For SHORT: stop loss must be above entry and take profit below entry.'); return; }
     const notional = margin * leverage, quantity = notional / entry, openFee = notional * fee;
     if (openFee >= margin) { setSimNotice('Fee is too large for this margin.'); return; }
-    setSimAccount(prev => ({ ...prev, balance: prev.balance - openFee, positions: [...prev.positions, { id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, pair, side: simSide, entry, quantity, margin, leverage, openFee, feeRate: fee, stopLoss, takeProfit, openedAt: new Date().toISOString() }] }));
+    setSimAccount(prev => ({ ...prev, balance: prev.balance - openFee, positions: [...prev.positions, { id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, pair, side: simSide, entry, quantity, margin, leverage, openFee, feeRate: fee, stopLoss, takeProfit, trailingPct, bestPrice: entry, openedAt: new Date().toISOString() }] }));
     setSimNotice(`${simSide} ${pair.replace('-USDT-SWAP','')} position opened in simulation.`);
   };
   const closeSimPosition = (id, triggerMark = null, closeReason = 'MANUAL') => {
@@ -166,15 +169,21 @@ export default function App() {
     const net = gross - position.openFee - closeFee;
     const trade = { id: position.id, pair: position.pair, side: position.side, entry: position.entry, exit: mark, quantity: position.quantity, margin: position.margin, leverage: position.leverage, openedAt: position.openedAt, closedAt: new Date().toISOString(), closeReason, grossPnl: gross, openFee: position.openFee, closeFee, netPnl: net, roi: position.margin > 0 ? net / position.margin * 100 : 0 };
     setSimAccount(prev => ({ ...prev, balance: prev.balance + gross - closeFee, positions: prev.positions.filter(p => p.id !== id), history: [trade, ...(prev.history || [])].slice(0, 100) }));
-    setSimNotice(`${closeReason === 'STOP_LOSS' ? 'Stop loss triggered' : closeReason === 'TAKE_PROFIT' ? 'Take profit triggered' : 'Position closed'}. Realized PnL: ${net >= 0 ? '+' : ''}${price(net)} USDT.`);
+    setSimNotice(`${closeReason === 'STOP_LOSS' ? 'Stop loss triggered' : closeReason === 'TAKE_PROFIT' ? 'Take profit triggered' : closeReason === 'TRAILING_STOP' ? 'Trailing stop triggered' : 'Position closed'}. Realized PnL: ${net >= 0 ? '+' : ''}${price(net)} USDT.`);
   };
   useEffect(() => {
     simAccount.positions.forEach(position => {
       const mark = simMarks[position.pair];
       if (!Number.isFinite(mark) || mark <= 0) return;
+      const best = Number(position.bestPrice) > 0 ? Number(position.bestPrice) : position.entry;
+      const improvedBest = position.side === 'LONG' ? Math.max(best, mark) : Math.min(best, mark);
+      const trailingPrice = position.trailingPct ? improvedBest * (position.side === 'LONG' ? 1 - position.trailingPct / 100 : 1 + position.trailingPct / 100) : null;
+      if (improvedBest !== best) setSimAccount(prev => ({ ...prev, positions: prev.positions.map(p => p.id === position.id ? { ...p, bestPrice: improvedBest } : p) }));
       const stopHit = position.stopLoss != null && (position.side === 'LONG' ? mark <= position.stopLoss : mark >= position.stopLoss);
+      const trailingHit = trailingPrice != null && (position.side === 'LONG' ? mark <= trailingPrice : mark >= trailingPrice);
       const targetHit = position.takeProfit != null && (position.side === 'LONG' ? mark >= position.takeProfit : mark <= position.takeProfit);
       if (stopHit) closeSimPosition(position.id, mark, 'STOP_LOSS');
+      else if (trailingHit) closeSimPosition(position.id, mark, 'TRAILING_STOP');
       else if (targetHit) closeSimPosition(position.id, mark, 'TAKE_PROFIT');
     });
   }, [simMarks, simAccount.positions]);
@@ -276,14 +285,15 @@ export default function App() {
               <label>TAKER FEE (%)<input type="number" min="0" step="any" value={simFee} onChange={e=>setSimFee(e.target.value)}/></label>
               <label>STOP LOSS (OPTIONAL)<input type="number" min="0" step="any" placeholder="Price trigger" value={simStopLoss} onChange={e=>setSimStopLoss(e.target.value)}/></label>
               <label>TAKE PROFIT (OPTIONAL)<input type="number" min="0" step="any" placeholder="Price target" value={simTakeProfit} onChange={e=>setSimTakeProfit(e.target.value)}/></label>
+              <label>TRAILING STOP (%)<input type="number" min="0" max="99.99" step="any" placeholder="e.g. 1.5" value={simTrailingPct} onChange={e=>setSimTrailingPct(e.target.value)}/></label>
               <div className="sim-estimate"><small>POSITION NOTIONAL</small><b>{Number(simMargin)>0&&Number(simLeverage)>0?price(Number(simMargin)*Number(simLeverage)):'—'} USDT</b></div>
             </div>
             <button className="sim-open-button" onClick={openSimPosition} disabled={!simMarks[pair]}>OPEN {simSide} POSITION <ArrowUpRight size={13}/></button>
             {simNotice&&<p className="sim-notice" role="status">{simNotice}</p>}
           </div>
           <div className="sim-positions-head"><b>OPEN POSITIONS <span>{simAccount.positions.length}</span></b><button onClick={resetSimAccount}>RESET ACCOUNT</button></div>
-          {simAccount.positions.length ? <div className="sim-position-list">{simAccount.positions.map(p=>{const mark=simMarks[p.pair];const pnl=mark>0?(p.side==='LONG'?mark-p.entry:p.entry-mark)*p.quantity:0;return <div className="sim-position" key={p.id}><div className="sim-position-title"><b>{p.pair.replace('-USDT-SWAP','')} <i className={p.side==='LONG'?'positive':'negative'}>{p.side}</i></b><span>{p.leverage}x · {price(p.margin)} USDT margin</span></div><div className="sim-position-data"><span>ENTRY <b>{price(p.entry)}</b></span><span>MARK <b>{mark>0?price(mark):'—'}</b></span><span>SIZE <b>{p.quantity.toFixed(6)}</b></span><span>STOP / TARGET <b>{p.stopLoss ? price(p.stopLoss) : '—'} / {p.takeProfit ? price(p.takeProfit) : '—'}</b></span><span>UNREALIZED <b className={pnl>=0?'positive':'negative'}>{pnl>=0?'+':''}{price(pnl)} USDT</b></span></div><button onClick={()=>closeSimPosition(p.id)} disabled={!mark}>CLOSE POSITION</button></div>})}</div> : <div className="sim-empty">No open virtual positions. Open a simulated Long or Short to begin.</div>}
-          <p className="calc-note">Stop loss and take profit are local simulated triggers evaluated against the public OKX price feed. They only operate while this page is open and market data is updating; gaps and polling delay can cause execution beyond the trigger. Paper trading only. Starts with 10,000 virtual USDT. Positions and balance are stored in this browser on this device. Market prices come from the public OKX feed. Fees are estimates; funding, slippage, liquidation and exchange margin tiers are not simulated.</p>
+          {simAccount.positions.length ? <div className="sim-position-list">{simAccount.positions.map(p=>{const mark=simMarks[p.pair];const pnl=mark>0?(p.side==='LONG'?mark-p.entry:p.entry-mark)*p.quantity:0;return <div className="sim-position" key={p.id}><div className="sim-position-title"><b>{p.pair.replace('-USDT-SWAP','')} <i className={p.side==='LONG'?'positive':'negative'}>{p.side}</i></b><span>{p.leverage}x · {price(p.margin)} USDT margin</span></div><div className="sim-position-data"><span>ENTRY <b>{price(p.entry)}</b></span><span>MARK <b>{mark>0?price(mark):'—'}</b></span><span>SIZE <b>{p.quantity.toFixed(6)}</b></span><span>STOP / TARGET <b>{p.stopLoss ? price(p.stopLoss) : '—'} / {p.takeProfit ? price(p.takeProfit) : '—'}</b></span><span>TRAILING STOP <b>{p.trailingPct ? `${p.trailingPct}% · ${price((Number(p.bestPrice) || p.entry) * (p.side === 'LONG' ? 1 - p.trailingPct / 100 : 1 + p.trailingPct / 100))}` : 'OFF'}</b></span><span>UNREALIZED <b className={pnl>=0?'positive':'negative'}>{pnl>=0?'+':''}{price(pnl)} USDT</b></span></div><button onClick={()=>closeSimPosition(p.id)} disabled={!mark}>CLOSE POSITION</button></div>})}</div> : <div className="sim-empty">No open virtual positions. Open a simulated Long or Short to begin.</div>}
+          <p className="calc-note">Stop loss, take profit and trailing stop are local simulated triggers evaluated against the public OKX price feed. Trailing distance follows the best observed price in the favorable direction. They only operate while this page is open and market data is updating; gaps and polling delay can cause execution beyond the trigger. Paper trading only. Starts with 10,000 virtual USDT. Positions and balance are stored in this browser on this device. Market prices come from the public OKX feed. Fees are estimates; funding, slippage, liquidation and exchange margin tiers are not simulated.</p>
         </section>
         <section className="module performance-module" id="performance">
           <div className="module-heading"><div><span className="module-index">B / 06</span><div><h2>Performance & trade history</h2><p>Closed paper trades · latest 100 records</p></div></div><span className="calc-tag">ANALYTICS</span></div>
