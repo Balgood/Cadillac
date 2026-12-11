@@ -21,6 +21,7 @@ export default function App() {
   const [ticker, setTicker] = useState(null);
   const [markets, setMarkets] = useState([]);
   const [candles, setCandles] = useState([]);
+  const [book, setBook] = useState({ asks: [], bids: [] });
   const [status, setStatus] = useState('Connecting to OKX');
   const [updated, setUpdated] = useState(null);
   const chartHost = useRef(null);
@@ -59,6 +60,27 @@ export default function App() {
     load(); const id = setInterval(load, 20000);
     return () => { live = false; clearInterval(id); };
   }, [pair,frame]);
+
+  useEffect(() => {
+    let live = true;
+    const loadBook = async () => {
+      try {
+        const response = await fetch(`https://www.okx.com/api/v5/market/books?instId=${pair}&sz=8`);
+        if (!response.ok) throw new Error('Order book unavailable');
+        const payload = await response.json();
+        if (payload.code !== '0') throw new Error(payload.msg || 'Order book unavailable');
+        const snapshot = payload.data?.[0];
+        if (!live || !snapshot) return;
+        setBook({
+          asks: (snapshot.asks || []).slice(0, 6).reverse().map(level => ({ price: Number(level[0]), size: Number(level[1]) })),
+          bids: (snapshot.bids || []).slice(0, 6).map(level => ({ price: Number(level[0]), size: Number(level[1]) }))
+        });
+      } catch { if (live) setBook({ asks: [], bids: [] }); }
+    };
+    loadBook();
+    const id = setInterval(loadBook, 5000);
+    return () => { live = false; clearInterval(id); };
+  }, [pair]);
 
   useEffect(() => {
     if (!chartHost.current || !candles.length) return;
@@ -115,6 +137,14 @@ export default function App() {
 
       <aside className="right-stack">
         <section className="module execution-module"><div className="module-heading"><div><span className="module-index">B / 01</span><div><h2>Execution desk</h2><p>Order entry interface</p></div></div><LockKeyhole size={15}/></div><div className="execution-lock"><ShieldCheck size={17}/><div><b>SIMULATION ONLY</b><span>Live order routing is not connected.</span></div></div><div className="direction-tabs"><button>BUY / LONG</button><button>SELL / SHORT</button></div><Field label="ORDER TYPE" value="Limit order"/><Field label="LIMIT PRICE" value="— USDT"/><Field label="CONTRACT SIZE" value="— contracts"/><div className="leverage-row"><span>LEVERAGE</span><b>— x</b></div><div className="leverage-track"><i/></div><div className="execution-summary"><span>Available margin <b>Not connected</b></span><span>Est. liquidation <b>—</b></span><span>Trading fee <b>—</b></span></div><button className="route-disabled" disabled><LockKeyhole size={13}/> ORDER ROUTING DISABLED</button><p className="desk-foot"><ShieldCheck size={12}/> No exchange credentials stored or requested.</p></section>
+        <section className="module book-module">
+          <div className="module-heading"><div><span className="module-index">B / 03</span><div><h2>Order book</h2><p>Aggregated public depth · {pair}</p></div></div><span className="book-live">LIVE</span></div>
+          <div className="book-columns"><span>PRICE (USDT)</span><span>SIZE</span></div>
+          <div className="book-side asks">{book.asks.map((level,i)=><div className="book-row" key={`a-${i}`}><i style={{width:`${Math.min(100,level.size/(Math.max(...book.asks.map(x=>x.size),1))*100)}%`}}/><b>{price(level.price)}</b><span>{level.size.toFixed(3)}</span></div>)}</div>
+          <div className="book-mid">{book.asks.length && book.bids.length ? price((book.asks[book.asks.length-1].price + book.bids[0].price)/2) : '—'} <small>MID PRICE</small></div>
+          <div className="book-side bids">{book.bids.map((level,i)=><div className="book-row" key={`b-${i}`}><i style={{width:`${Math.min(100,level.size/(Math.max(...book.bids.map(x=>x.size),1))*100)}%`}}/><b>{price(level.price)}</b><span>{level.size.toFixed(3)}</span></div>)}</div>
+          {!book.asks.length&&!book.bids.length&&<div className="book-empty">Waiting for order book snapshot…</div>}
+        </section>
         <section className="module risk-module" id="risk"><div className="module-heading"><div><span className="module-index">B / 02</span><div><h2>Risk monitor</h2><p>Account exposure</p></div></div></div><div className="risk-empty"><div className="risk-ring"><ShieldCheck size={20}/></div><b>Awaiting account link</b><p>Margin ratio, liquidation distance and exposure metrics will appear here after secure integration.</p><span>MODULE IN DEVELOPMENT</span></div></section>
         <div className="disclaimer"><b>RISK NOTICE</b><p>Perpetual futures use leverage and can result in rapid losses. Market data is informational and may be delayed.</p><a href="https://www.okx.com/docs-v5/en/" target="_blank" rel="noreferrer">API DOCUMENTATION <ArrowUpRight size={11}/></a></div>
       </aside>
