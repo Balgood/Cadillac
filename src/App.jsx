@@ -7,6 +7,13 @@ const FRAMES = ['15m', '1H', '4H', '1D'];
 const price = n => Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-US', { maximumFractionDigits: Number(n) >= 1000 ? 2 : 5 }) : '—';
 const compact = n => Number.isFinite(Number(n)) ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(Number(n)) : '—';
 const symbol = id => id.startsWith('BTC') ? '₿' : id.startsWith('ETH') ? 'Ξ' : id.startsWith('SOL') ? '◎' : 'X';
+async function getOKX(url) {
+  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`OKX HTTP ${response.status}`);
+  const payload = await response.json();
+  if (payload.code !== '0') throw new Error(payload.msg || 'OKX API error');
+  return payload.data ?? [];
+}
 
 export default function App() {
   const [pair, setPair] = useState(PAIRS[0]);
@@ -22,10 +29,9 @@ export default function App() {
     let live = true;
     const load = async () => {
       try {
-        const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP');
-        const j = await r.json();
-        if (!live || j.code !== '0') throw new Error('feed');
-        setMarkets(j.data.filter(x => PAIRS.includes(x.instId)));
+        const data = await getOKX('https://www.okx.com/api/v5/market/tickers?instType=SWAP');
+        if (!live) return;
+        setMarkets(data.filter(x => PAIRS.includes(x.instId)));
         setStatus('Live market feed');
         setUpdated(new Date());
       } catch { if (live) setStatus('Feed unavailable'); }
@@ -42,10 +48,11 @@ export default function App() {
           fetch(`https://www.okx.com/api/v5/market/ticker?instId=${pair}`),
           fetch(`https://www.okx.com/api/v5/market/candles?instId=${pair}&bar=${frame}&limit=120`)
         ]);
-        const [x,y] = await Promise.all([a.json(),b.json()]);
-        if (!live || x.code !== '0' || y.code !== '0') throw new Error('feed');
-        setTicker(x.data?.[0] || null);
-        setCandles((y.data || []).map(c => ({time:Math.floor(Number(c[0])/1000),open:+c[1],high:+c[2],low:+c[3],close:+c[4]})).reverse());
+        const [tickerData,candleData] = await Promise.all([a.json(),b.json()]);
+        if (!a.ok || !b.ok || tickerData.code !== '0' || candleData.code !== '0') throw new Error('OKX market data unavailable');
+        if (!live) return;
+        setTicker(tickerData.data?.[0] || null);
+        setCandles((candleData.data || []).filter(c => c.length >= 5 && Number.isFinite(Number(c[0]))).map(c => ({time:Math.floor(Number(c[0])/1000),open:+c[1],high:+c[2],low:+c[3],close:+c[4]})).reverse());
         setUpdated(new Date());
       } catch { if (live) setStatus('Market feed temporarily unavailable'); }
     };
@@ -96,7 +103,7 @@ export default function App() {
     <section className="main-grid" id="terminal">
       <div className="left-stack">
         <section className="module chart-module">
-          <div className="module-heading"><div><span className="module-index">A / 01</span><div><h2>Price action</h2><p>OHLC · {pair} · OKX spot-perpetual reference</p></div></div><div className="time-controls">{FRAMES.map(f=><button className={frame===f?'time-active':''} onClick={()=>setFrame(f)} key={f}>{f}</button>)}</div></div>
+          <div className="module-heading"><div><span className="module-index">A / 01</span><div><h2>Price action</h2><p>OHLC · {pair} · OKX perpetual contract</p></div></div><div className="time-controls">{FRAMES.map(f=><button className={frame===f?'time-active':''} onClick={()=>setFrame(f)} key={f}>{f}</button>)}</div></div>
           <div className="chart-canvas"><div ref={chartHost} className="chart-host"/>{!candles.length&&<div className="loading">Waiting for price data…</div>}</div>
           <div className="chart-legend"><span><i className="bull"/> BULLISH</span><span><i className="bear"/> BEARISH</span><span><Activity size={12}/> LIVE CANDLES</span><span className="chart-updated"><Clock3 size={12}/> {updated?updated.toLocaleTimeString():'SYNCING'}</span></div>
         </section>
