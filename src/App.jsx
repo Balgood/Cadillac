@@ -32,7 +32,7 @@ export default function App() {
   const [simLeverage, setSimLeverage] = useState('5');
   const [simSide, setSimSide] = useState('LONG');
   const [simFee, setSimFee] = useState('0.05');
-  const [simAccount, setSimAccount] = useState(() => { try { const saved = JSON.parse(localStorage.getItem('cadillac-sim-v1')); return saved && Number.isFinite(saved.balance) && Array.isArray(saved.positions) ? saved : { balance: 10000, positions: [] }; } catch { return { balance: 10000, positions: [] }; } });
+  const [simAccount, setSimAccount] = useState(() => { try { const saved = JSON.parse(localStorage.getItem('cadillac-sim-v1')); return saved && Number.isFinite(saved.balance) && Array.isArray(saved.positions) ? { ...saved, history: Array.isArray(saved.history) ? saved.history : [] } : { balance: 10000, positions: [], history: [] }; } catch { return { balance: 10000, positions: [], history: [] }; } });
   const [simNotice, setSimNotice] = useState('');
   const [status, setStatus] = useState('Connecting to OKX');
   const [updated, setUpdated] = useState(null);
@@ -126,6 +126,19 @@ export default function App() {
   const simUnrealized = simAccount.positions.reduce((sum, p) => { const mark = simMarks[p.pair]; return sum + (mark > 0 ? (p.side === 'LONG' ? mark - p.entry : p.entry - mark) * p.quantity : 0); }, 0);
   const simEquity = simAccount.balance + simUnrealized;
   const simAvailable = simEquity - simUsedMargin;
+  const simHistory = Array.isArray(simAccount.history) ? simAccount.history : [];
+  const simStats = useMemo(() => {
+    const wins = simHistory.filter(t => t.netPnl > 0);
+    const losses = simHistory.filter(t => t.netPnl < 0);
+    const net = simHistory.reduce((sum, t) => sum + t.netPnl, 0);
+    const grossWins = wins.reduce((sum, t) => sum + t.netPnl, 0);
+    const grossLosses = Math.abs(losses.reduce((sum, t) => sum + t.netPnl, 0));
+    return { count: simHistory.length, wins: wins.length, losses: losses.length, winRate: simHistory.length ? wins.length / simHistory.length * 100 : 0, net, profitFactor: grossLosses ? grossWins / grossLosses : (grossWins ? Infinity : 0), best: simHistory.length ? Math.max(...simHistory.map(t => t.netPnl)) : 0, worst: simHistory.length ? Math.min(...simHistory.map(t => t.netPnl)) : 0 };
+  }, [simHistory]);
+  const simCurve = useMemo(() => {
+    let running = 0;
+    return [...simHistory].slice().reverse().map(t => { running += t.netPnl; return { ...t, cumulative: running }; });
+  }, [simHistory]);
   useEffect(() => { try { localStorage.setItem('cadillac-sim-v1', JSON.stringify(simAccount)); } catch {} }, [simAccount]);
   const openSimPosition = () => {
     const margin = Number(simMargin), leverage = Number(simLeverage), fee = Number(simFee) / 100, entry = Number(simMarks[pair]);
@@ -143,10 +156,12 @@ export default function App() {
     if (!Number.isFinite(mark) || mark <= 0) { setSimNotice('Cannot close: live price is unavailable.'); return; }
     const gross = (position.side === 'LONG' ? mark - position.entry : position.entry - mark) * position.quantity;
     const closeFee = position.quantity * mark * position.feeRate;
-    setSimAccount(prev => ({ ...prev, balance: prev.balance + gross - closeFee, positions: prev.positions.filter(p => p.id !== id) }));
-    setSimNotice(`Position closed. Realized PnL: ${gross - position.openFee - closeFee >= 0 ? '+' : ''}${price(gross - position.openFee - closeFee)} USDT.`);
+    const net = gross - position.openFee - closeFee;
+    const trade = { id: position.id, pair: position.pair, side: position.side, entry: position.entry, exit: mark, quantity: position.quantity, margin: position.margin, leverage: position.leverage, openedAt: position.openedAt, closedAt: new Date().toISOString(), grossPnl: gross, openFee: position.openFee, closeFee, netPnl: net, roi: position.margin > 0 ? net / position.margin * 100 : 0 };
+    setSimAccount(prev => ({ ...prev, balance: prev.balance + gross - closeFee, positions: prev.positions.filter(p => p.id !== id), history: [trade, ...(prev.history || [])].slice(0, 100) }));
+    setSimNotice(`Position closed. Realized PnL: ${net >= 0 ? '+' : ''}${price(net)} USDT.`);
   };
-  const resetSimAccount = () => { if (window.confirm('Reset simulator to 10,000 USDT and close all virtual positions?')) { setSimAccount({ balance: 10000, positions: [] }); setSimNotice('Virtual account reset to 10,000 USDT.'); } };
+  const resetSimAccount = () => { if (window.confirm('Reset simulator to 10,000 USDT and close all virtual positions?')) { setSimAccount({ balance: 10000, positions: [], history: [] }); setSimNotice('Virtual account and trade history reset to 10,000 USDT.'); } };
 
   return <main className="terminal">
     <header className="masthead">
@@ -234,6 +249,21 @@ export default function App() {
           <div className="sim-positions-head"><b>OPEN POSITIONS <span>{simAccount.positions.length}</span></b><button onClick={resetSimAccount}>RESET ACCOUNT</button></div>
           {simAccount.positions.length ? <div className="sim-position-list">{simAccount.positions.map(p=>{const mark=simMarks[p.pair];const pnl=mark>0?(p.side==='LONG'?mark-p.entry:p.entry-mark)*p.quantity:0;return <div className="sim-position" key={p.id}><div className="sim-position-title"><b>{p.pair.replace('-USDT-SWAP','')} <i className={p.side==='LONG'?'positive':'negative'}>{p.side}</i></b><span>{p.leverage}x · {price(p.margin)} USDT margin</span></div><div className="sim-position-data"><span>ENTRY <b>{price(p.entry)}</b></span><span>MARK <b>{mark>0?price(mark):'—'}</b></span><span>SIZE <b>{p.quantity.toFixed(6)}</b></span><span>UNREALIZED <b className={pnl>=0?'positive':'negative'}>{pnl>=0?'+':''}{price(pnl)} USDT</b></span></div><button onClick={()=>closeSimPosition(p.id)} disabled={!mark}>CLOSE POSITION</button></div>})}</div> : <div className="sim-empty">No open virtual positions. Open a simulated Long or Short to begin.</div>}
           <p className="calc-note">Paper trading only. Starts with 10,000 virtual USDT. Positions and balance are stored in this browser on this device. Market prices come from the public OKX feed. Fees are estimates; funding, slippage, liquidation and exchange margin tiers are not simulated.</p>
+        </section>
+        <section className="module performance-module" id="performance">
+          <div className="module-heading"><div><span className="module-index">B / 06</span><div><h2>Performance & trade history</h2><p>Closed paper trades · latest 100 records</p></div></div><span className="calc-tag">ANALYTICS</span></div>
+          <div className="performance-grid">
+            <div><small>CLOSED TRADES</small><b>{simStats.count}</b></div>
+            <div><small>WIN RATE</small><b>{simStats.count ? simStats.winRate.toFixed(1)+'%' : '—'}</b></div>
+            <div><small>REALIZED NET PNL</small><b className={simStats.net>=0?'positive':'negative'}>{simStats.count?(simStats.net>=0?'+':'')+price(simStats.net)+' USDT':'—'}</b></div>
+            <div><small>PROFIT FACTOR</small><b>{simStats.count?(Number.isFinite(simStats.profitFactor)?simStats.profitFactor.toFixed(2):'∞'):'—'}</b></div>
+            <div><small>WIN / LOSS</small><b><i className="positive">{simStats.wins}</i> / <i className="negative">{simStats.losses}</i></b></div>
+            <div><small>BEST / WORST</small><b>{simStats.count?<><i className="positive">+{price(simStats.best)}</i> / <i className="negative">{price(simStats.worst)}</i></>:'—'}</b></div>
+          </div>
+          {simCurve.length ? <div className="performance-chart"><div className="performance-chart-head"><b>CUMULATIVE REALIZED PNL</b><span>{simCurve.length} CLOSED TRADES</span></div><div className="performance-bars">{simCurve.slice(-24).map((t,i)=>{const max=Math.max(1,...simCurve.slice(-24).map(x=>Math.abs(x.cumulative)));return <div className="performance-bar-slot" key={t.id} title={`Trade ${i+1}: ${t.cumulative>=0?'+':''}${price(t.cumulative)} USDT cumulative`}><i className={t.cumulative>=0?'bar-positive':'bar-negative'} style={{height:`${Math.max(3,Math.abs(t.cumulative)/max*100)}%`}}/></div>})}</div><div className="performance-chart-foot"><span>OLDEST</span><span>NEWEST</span></div></div> : <div className="sim-empty">Performance chart will appear after your first virtual position is closed.</div>}
+          <div className="sim-positions-head"><b>CLOSED TRADE LOG <span>{simHistory.length}</span></b><span className="history-retention">UP TO 100 TRADES · LOCAL</span></div>
+          {simHistory.length ? <div className="trade-history-list">{simHistory.slice(0,20).map(t=><div className="trade-history-row" key={t.id}><div className="trade-history-main"><b>{t.pair.replace('-USDT-SWAP','')} <i className={t.side==='LONG'?'positive':'negative'}>{t.side}</i></b><span>{new Date(t.closedAt).toLocaleString()}</span></div><div className="trade-history-detail"><span>ENTRY <b>{price(t.entry)}</b></span><span>EXIT <b>{price(t.exit)}</b></span><span>LEVERAGE <b>{t.leverage}x</b></span><span>NET ROI <b className={t.roi>=0?'positive':'negative'}>{t.roi>=0?'+':''}{t.roi.toFixed(2)}%</b></span></div><strong className={t.netPnl>=0?'positive':'negative'}>{t.netPnl>=0?'+':''}{price(t.netPnl)} USDT</strong></div>)}</div> : <div className="sim-empty">No closed trades yet. Your completed paper trades will be recorded here.</div>}
+          <p className="calc-note">Analytics use realized PnL after estimated opening and closing taker fees. Profit factor excludes zero-PnL trades. The cumulative chart follows the chronological close order; this is local paper-trading data, not exchange account performance.</p>
         </section>
         <section className="module risk-module" id="risk"><div className="module-heading"><div><span className="module-index">B / 02</span><div><h2>Risk monitor</h2><p>Account exposure</p></div></div></div><div className="risk-empty"><div className="risk-ring"><ShieldCheck size={20}/></div><b>Awaiting account link</b><p>Margin ratio, liquidation distance and exposure metrics will appear here after secure integration.</p><span>MODULE IN DEVELOPMENT</span></div></section>
         <div className="disclaimer"><b>RISK NOTICE</b><p>Perpetual futures use leverage and can result in rapid losses. Market data is informational and may be delayed.</p><a href="https://www.okx.com/docs-v5/en/" target="_blank" rel="noreferrer">API DOCUMENTATION <ArrowUpRight size={11}/></a></div>
