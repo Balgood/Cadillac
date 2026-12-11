@@ -208,7 +208,7 @@ export default function App() {
   return <main className="terminal">
     <header className="masthead">
       <a className="wordmark" href="#"><span className="brand-glyph">C</span><span>CADILLAC<small>DERIVATIVES TERMINAL</small></span></a>
-      <nav><a className="nav-active" href="#terminal">Terminal</a><a href="#markets">Markets</a><a href="#risk">Risk desk</a></nav>
+      <nav><a className="nav-active" href="#terminal">Terminal</a><a href="#markets">Markets</a><a href="#risk">Risk desk</a><a href="/manifesto">Manifesto</a></nav>
       <div className="mast-actions"><span className="feed-state"><i/> {status}</span><button className="quiet-icon" aria-label="Notifications"><Bell size={16}/></button><button className="account-button" disabled><Wallet size={14}/> ACCOUNT <LockKeyhole size={12}/></button></div>
     </header>
 
