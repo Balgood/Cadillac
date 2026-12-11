@@ -129,6 +129,9 @@ export default function App() {
   const simUnrealized = simAccount.positions.reduce((sum, p) => { const mark = simMarks[p.pair]; return sum + (mark > 0 ? (p.side === 'LONG' ? mark - p.entry : p.entry - mark) * p.quantity : 0); }, 0);
   const simEquity = simAccount.balance + simUnrealized;
   const simAvailable = simEquity - simUsedMargin;
+  const simExposure = simAccount.positions.reduce((sum, p) => sum + p.margin * p.leverage, 0);
+  const simMarginUse = simEquity > 0 ? simUsedMargin / simEquity * 100 : 0;
+  const simRiskState = simAccount.positions.length === 0 ? 'NO OPEN EXPOSURE' : simMarginUse >= 80 ? 'HIGH MARGIN USE' : simMarginUse >= 50 ? 'ELEVATED MARGIN USE' : 'WITHIN SIMULATOR LIMIT';
   const simHistory = Array.isArray(simAccount.history) ? simAccount.history : [];
   const simStats = useMemo(() => {
     const wins = simHistory.filter(t => t.netPnl > 0);
@@ -310,7 +313,20 @@ export default function App() {
           {simHistory.length ? <div className="trade-history-list">{simHistory.slice(0,20).map(t=><div className="trade-history-row" key={t.id}><div className="trade-history-main"><b>{t.pair.replace('-USDT-SWAP','')} <i className={t.side==='LONG'?'positive':'negative'}>{t.side}</i></b><span>{new Date(t.closedAt).toLocaleString()} · {t.closeReason || 'MANUAL'}</span></div><div className="trade-history-detail"><span>ENTRY <b>{price(t.entry)}</b></span><span>EXIT <b>{price(t.exit)}</b></span><span>LEVERAGE <b>{t.leverage}x</b></span><span>NET ROI <b className={t.roi>=0?'positive':'negative'}>{t.roi>=0?'+':''}{t.roi.toFixed(2)}%</b></span></div><strong className={t.netPnl>=0?'positive':'negative'}>{t.netPnl>=0?'+':''}{price(t.netPnl)} USDT</strong></div>)}</div> : <div className="sim-empty">No closed trades yet. Your completed paper trades will be recorded here.</div>}
           <p className="calc-note">Analytics use realized PnL after estimated opening and closing taker fees. Profit factor excludes zero-PnL trades. The cumulative chart follows the chronological close order; this is local paper-trading data, not exchange account performance.</p>
         </section>
-        <section className="module risk-module" id="risk"><div className="module-heading"><div><span className="module-index">B / 02</span><div><h2>Risk monitor</h2><p>Account exposure</p></div></div></div><div className="risk-empty"><div className="risk-ring"><ShieldCheck size={20}/></div><b>Awaiting account link</b><p>Margin ratio, liquidation distance and exposure metrics will appear here after secure integration.</p><span>MODULE IN DEVELOPMENT</span></div></section>
+        <section className="module risk-module" id="risk">
+          <div className="module-heading"><div><span className="module-index">B / 02</span><div><h2>Risk monitor</h2><p>Paper account exposure · local estimates</p></div></div><span className="calc-tag">PAPER RISK</span></div>
+          <div className="risk-status"><i className={simMarginUse>=80?'risk-alert':simMarginUse>=50?'risk-warn':'risk-ok'}/><b>{simRiskState}</b><span>{simAccount.positions.length} OPEN</span></div>
+          <div className="risk-meter"><div><span>MARGIN UTILIZATION</span><b>{simMarginUse.toFixed(1)}%</b></div><i><span style={{width:`${Math.min(100,Math.max(0,simMarginUse))}%`}}/></i><small>Used margin relative to current simulator equity</small></div>
+          <div className="risk-metrics">
+            <div><small>GROSS EXPOSURE</small><b>{price(simExposure)} <i>USDT</i></b></div>
+            <div><small>USED MARGIN</small><b>{price(simUsedMargin)} <i>USDT</i></b></div>
+            <div><small>AVAILABLE MARGIN</small><b>{price(simAvailable)} <i>USDT</i></b></div>
+            <div><small>UNREALIZED PNL</small><b className={simUnrealized>=0?'positive':'negative'}>{simUnrealized>=0?'+':''}{price(simUnrealized)} <i>USDT</i></b></div>
+          </div>
+          <div className="risk-open-head">POSITION EXPOSURE</div>
+          {simAccount.positions.length ? <div className="risk-position-list">{simAccount.positions.map(p=><div className="risk-position-row" key={p.id}><span><b>{p.pair.split('-')[0]}</b><i className={p.side==='LONG'?'positive':'negative'}>{p.side}</i></span><strong>{price(p.margin*p.leverage)} USDT</strong><small>{p.leverage}x · margin {price(p.margin)} USDT</small></div>)}</div> : <div className="risk-no-positions">No simulated exposure. Open a paper position to populate this monitor.</div>}
+          <p className="risk-footnote">Simulator-only estimates. This is not an exchange margin ratio and does not calculate liquidation price, maintenance margin, funding or portfolio risk across a live account.</p>
+        </section>
         <div className="disclaimer"><b>RISK NOTICE</b><p>Perpetual futures use leverage and can result in rapid losses. Market data is informational and may be delayed.</p><a href="https://www.okx.com/docs-v5/en/" target="_blank" rel="noreferrer">API DOCUMENTATION <ArrowUpRight size={11}/></a></div>
       </aside>
     </section>
