@@ -240,3 +240,11 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #a7c
 .trade-history-detail>span{display:flex;flex-direction:column;gap:4px;color:#73899b;font:6px 'IBM Plex Mono',monospace}
 .trade-history-detail b{font-size:8px;color:#c6d3dd;overflow-wrap:anywhere}
 @media(max-width:600px){.performance-grid>div{padding:11px}.performance-grid b{font-size:10px}.performance-chart{padding:12px}.trade-history-list{padding-left:10px;padding-right:10px}.trade-history-row{padding:9px}.trade-history-detail{gap:5px}.trade-history-detail>span{font-size:5.5px}.trade-history-detail b{font-size:7px}.history-retention{font-size:6px}}
+
+
+/* Trade history export control */
+.history-actions{display:flex;align-items:center;gap:9px}
+.history-export{height:27px;padding:0 9px;border:1px solid #40576a;background:#152432;color:#b9d0e2;font:7px 'IBM Plex Mono',monospace;letter-spacing:.6px;white-space:nowrap}
+.history-export:hover:not(:disabled){border-color:#8ba9c2;color:#e2edf5}
+.history-export:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:600px){.history-actions{gap:6px}.history-retention{font-size:5.5px}.history-export{height:25px;padding:0 7px;font-size:6px}}
