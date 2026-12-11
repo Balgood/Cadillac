@@ -162,6 +162,22 @@ export default function App() {
     setSimNotice(`Position closed. Realized PnL: ${net >= 0 ? '+' : ''}${price(net)} USDT.`);
   };
   const resetSimAccount = () => { if (window.confirm('Reset simulator to 10,000 USDT and close all virtual positions?')) { setSimAccount({ balance: 10000, positions: [], history: [] }); setSimNotice('Virtual account and trade history reset to 10,000 USDT.'); } };
+  const exportSimHistory = () => {
+    if (!simHistory.length) return;
+    const columns = ['Closed At','Opened At','Instrument','Side','Entry Price','Exit Price','Quantity','Margin USDT','Leverage','Gross PnL USDT','Open Fee USDT','Close Fee USDT','Net PnL USDT','Net ROI %'];
+    const cell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const records = simHistory.map(t => [t.closedAt,t.openedAt,t.pair,t.side,t.entry,t.exit,t.quantity,t.margin,t.leverage,t.grossPnl,t.openFee,t.closeFee,t.netPnl,t.roi]);
+    const csv = [columns, ...records].map(row => row.map(cell).join(',')).join('\\r\\n');
+    const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `cadillac-paper-trades-${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   return <main className="terminal">
     <header className="masthead">
@@ -261,7 +277,7 @@ export default function App() {
             <div><small>BEST / WORST</small><b>{simStats.count?<><i className="positive">+{price(simStats.best)}</i> / <i className="negative">{price(simStats.worst)}</i></>:'—'}</b></div>
           </div>
           {simCurve.length ? <div className="performance-chart"><div className="performance-chart-head"><b>CUMULATIVE REALIZED PNL</b><span>{simCurve.length} CLOSED TRADES</span></div><div className="performance-bars">{simCurve.slice(-24).map((t,i)=>{const max=Math.max(1,...simCurve.slice(-24).map(x=>Math.abs(x.cumulative)));return <div className="performance-bar-slot" key={t.id} title={`Trade ${i+1}: ${t.cumulative>=0?'+':''}${price(t.cumulative)} USDT cumulative`}><i className={t.cumulative>=0?'bar-positive':'bar-negative'} style={{height:`${Math.max(3,Math.abs(t.cumulative)/max*100)}%`}}/></div>})}</div><div className="performance-chart-foot"><span>OLDEST</span><span>NEWEST</span></div></div> : <div className="sim-empty">Performance chart will appear after your first virtual position is closed.</div>}
-          <div className="sim-positions-head"><b>CLOSED TRADE LOG <span>{simHistory.length}</span></b><span className="history-retention">UP TO 100 TRADES · LOCAL</span></div>
+          <div className="sim-positions-head"><b>CLOSED TRADE LOG <span>{simHistory.length}</span></b><div className="history-actions"><span className="history-retention">UP TO 100 · LOCAL</span><button className="history-export" onClick={exportSimHistory} disabled={!simHistory.length}>EXPORT CSV</button></div></div>
           {simHistory.length ? <div className="trade-history-list">{simHistory.slice(0,20).map(t=><div className="trade-history-row" key={t.id}><div className="trade-history-main"><b>{t.pair.replace('-USDT-SWAP','')} <i className={t.side==='LONG'?'positive':'negative'}>{t.side}</i></b><span>{new Date(t.closedAt).toLocaleString()}</span></div><div className="trade-history-detail"><span>ENTRY <b>{price(t.entry)}</b></span><span>EXIT <b>{price(t.exit)}</b></span><span>LEVERAGE <b>{t.leverage}x</b></span><span>NET ROI <b className={t.roi>=0?'positive':'negative'}>{t.roi>=0?'+':''}{t.roi.toFixed(2)}%</b></span></div><strong className={t.netPnl>=0?'positive':'negative'}>{t.netPnl>=0?'+':''}{price(t.netPnl)} USDT</strong></div>)}</div> : <div className="sim-empty">No closed trades yet. Your completed paper trades will be recorded here.</div>}
           <p className="calc-note">Analytics use realized PnL after estimated opening and closing taker fees. Profit factor excludes zero-PnL trades. The cumulative chart follows the chronological close order; this is local paper-trading data, not exchange account performance.</p>
         </section>
