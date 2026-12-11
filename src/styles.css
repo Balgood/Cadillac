@@ -4,3 +4,133 @@
 @media(max-width:1100px){.terminal{padding:0 24px}.masthead{gap:30px}.main-grid{grid-template-columns:minmax(0,1fr) 285px}.instrument-bar{grid-template-columns:220px 1fr 1.7fr}.instrument-price{padding:0 15px}.instrument-meta{padding:0 12px}.metric small{font-size:7px}}
 @media(max-width:800px){.terminal{padding:0 14px}.masthead{height:64px;gap:16px}.masthead nav{display:none}.feed-state{display:none}.mast-actions{gap:8px}.quiet-icon{display:none}.ticker-strip{height:40px}.strip-label{padding-right:9px}.ticker-strip button{padding:0 10px;gap:7px;font-size:8px}.strip-source{display:none}.page-heading{padding:28px 0 20px}.page-heading h1{font-size:30px}.session-card{min-width:190px;padding-left:12px}.instrument-bar{grid-template-columns:1fr 1fr;padding:12px 0}.instrument-name{border:0;padding:0 13px}.instrument-price{padding:0 13px;justify-content:flex-end}.instrument-price>strong{font-size:19px}.instrument-meta{grid-column:1/-1;border:0;border-top:1px solid #293846;margin-top:12px;padding:12px 13px 0;gap:12px}.main-grid{grid-template-columns:1fr}.right-stack{display:grid;grid-template-columns:1fr 1fr}.execution-module{grid-row:span 2}.chart-host{height:320px}.chart-legend{gap:11px;font-size:7px}}
 @media(max-width:560px){.terminal{padding:0 10px}.wordmark{font-size:11px;gap:8px}.brand-glyph{width:30px;height:30px}.account-button{padding:8px;font-size:8px}.page-heading{align-items:flex-start}.page-heading h1{font-size:27px}.page-heading p{font-size:9px;max-width:230px;line-height:1.6}.session-card{min-width:0;max-width:140px;margin-top:21px}.session-card small{font-size:7px}.session-card strong{font-size:8px;white-space:nowrap}.session-card span{font-size:7px;line-height:1.5}.kicker{font-size:7px;letter-spacing:1px}.kicker b{display:none}.ticker-strip button{padding:0 8px}.ticker-strip button strong{font-size:8px}.instrument-name{gap:8px}.coin-mark{width:29px;height:29px}.instrument-name b{font-size:10px}.instrument-name small{font-size:7px}.instrument-price>strong{font-size:17px}.instrument-price>span{font-size:9px}.instrument-meta{grid-template-columns:repeat(2,1fr);row-gap:12px}.module-heading{padding:11px}.module-heading h2{font-size:11px}.module-heading p{font-size:7px}.module-index{font-size:8px;padding-right:8px}.time-controls button{padding:5px 7px;font-size:8px}.chart-canvas{padding:5px 3px 0}.chart-host{height:285px}.chart-legend{padding:0 10px;gap:9px;font-size:6px}.chart-legend span:nth-child(2){display:none}.right-stack{display:flex}.execution-module{order:1}.risk-module{order:2}.disclaimer{order:3}.table-scroll{margin:0}footer{align-items:flex-start;flex-direction:column;padding:17px 0;gap:9px;font-size:7px}}
+
+
+/* Responsive refinement: wide desktop, compact laptop, tablet and phone */
+html{scroll-behavior:smooth}
+.terminal{width:100%;overflow:hidden}
+.main-grid,.left-stack,.right-stack,.module,.instrument-bar{min-width:0}
+.chart-host{min-width:0}
+.table-scroll{-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#405366 #111b25}
+.table-scroll::-webkit-scrollbar{height:5px}
+.table-scroll::-webkit-scrollbar-thumb{background:#405366}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #a7c8ed;outline-offset:3px}
+@media(min-width:1500px){
+  .terminal{padding-left:54px;padding-right:54px}
+  .main-grid{grid-template-columns:minmax(0,1fr) 330px;gap:18px}
+  .left-stack,.right-stack{gap:18px}
+  .chart-host{height:440px}
+  .module-heading{padding-left:21px;padding-right:21px}
+}
+@media(min-width:801px) and (max-width:1180px){
+  .terminal{padding-left:22px;padding-right:22px}
+  .masthead{gap:22px}
+  .masthead nav{gap:20px}
+  .main-grid{grid-template-columns:minmax(0,1fr) 270px;gap:11px}
+  .instrument-bar{grid-template-columns:205px minmax(175px,.8fr) minmax(330px,1.5fr)}
+  .instrument-name{padding:0 12px}
+  .instrument-price{gap:9px;padding:0 12px}
+  .instrument-price>strong{font-size:19px}
+  .instrument-meta{padding:0 10px}
+  .metric b{font-size:10px}
+  .chart-host{height:350px}
+  .module-heading{padding-left:12px;padding-right:12px}
+  .module-index{padding-right:8px}
+}
+@media(max-width:800px){
+  .terminal{padding-left:14px;padding-right:14px}
+  .masthead{height:62px}
+  .ticker-strip{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .ticker-strip::-webkit-scrollbar{display:none}
+  .ticker-strip .strip-label{position:sticky;left:0;background:#0b121b;z-index:2;padding-right:10px}
+  .ticker-strip button{flex:0 0 auto}
+  .page-heading{gap:14px}
+  .session-card{min-width:175px}
+  .instrument-bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .instrument-name,.instrument-price{min-width:0}
+  .instrument-price{white-space:nowrap}
+  .instrument-meta{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .main-grid{grid-template-columns:minmax(0,1fr)}
+  .left-stack,.right-stack{min-width:0}
+  .right-stack{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  .execution-module{grid-row:auto}
+  .chart-host{height:330px}
+  .table-scroll{max-width:100%}
+  footer{flex-wrap:wrap}
+}
+@media(max-width:600px){
+  .terminal{padding-left:10px;padding-right:10px}
+  .masthead{height:58px}
+  .wordmark{font-size:10px;letter-spacing:1px}
+  .brand-glyph{width:28px;height:28px;font-size:20px}
+  .wordmark small{font-size:7px}
+  .account-button{gap:5px;padding:8px;font-size:7px}
+  .ticker-strip{height:37px}
+  .strip-label{font-size:7px}
+  .ticker-strip button{padding:0 9px;font-size:8px}
+  .page-heading{padding:24px 0 17px;align-items:flex-start}
+  .page-heading h1{font-size:26px}
+  .page-heading p{max-width:215px;font-size:9px;line-height:1.55}
+  .session-card{min-width:0;max-width:135px;margin-top:18px;padding-left:10px}
+  .session-card strong{font-size:7px;white-space:normal}
+  .session-card span{font-size:7px;line-height:1.5}
+  .instrument-bar{padding:11px 0}
+  .instrument-name{gap:7px;padding:0 10px}
+  .instrument-name b{font-size:9px}
+  .instrument-name small{font-size:6px;letter-spacing:0}
+  .instrument-name>svg{width:11px}
+  .coin-mark{width:27px;height:27px;font-size:15px}
+  .instrument-price{padding:0 9px;gap:7px}
+  .instrument-price>strong{font-size:15px;letter-spacing:-.5px}
+  .instrument-price>span{font-size:8px}
+  .instrument-price>span small{font-size:6px}
+  .instrument-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px;padding:11px 10px 0}
+  .metric{gap:5px}
+  .metric small{font-size:7px}
+  .metric b{font-size:9px}
+  .module-heading{min-height:58px;padding:10px}
+  .module-heading>div{gap:9px}
+  .module-index{font-size:7px;padding-right:7px}
+  .module-heading h2{font-size:10px}
+  .module-heading p{font-size:7px}
+  .time-controls{gap:1px}
+  .time-controls button{padding:5px 6px;font-size:7px}
+  .chart-canvas{padding:4px 2px 0}
+  .chart-host{height:275px}
+  .chart-legend{height:32px;padding:0 9px;gap:9px;font-size:6px}
+  .chart-legend span:nth-child(2){display:none}
+  .chart-updated{margin-left:auto}
+  .watch-label{font-size:7px}
+  .table-scroll table{min-width:610px}
+  th{padding:10px 11px;font-size:7px}
+  td{padding:11px;font-size:8px}
+  .right-stack{display:flex;gap:10px}
+  .execution-module,.risk-module,.disclaimer{width:100%}
+  .execution-lock{margin:11px}
+  .desk-field{margin:10px 11px}
+  .execution-summary{margin:13px 11px}
+  .direction-tabs{margin-left:11px;margin-right:11px}
+  .route-disabled{margin-left:11px;width:calc(100% - 22px)}
+  .risk-empty{padding:18px}
+  .disclaimer{padding:12px}
+  footer{gap:8px;padding:16px 0;font-size:7px}
+}
+@media(max-width:380px){
+  .terminal{padding-left:8px;padding-right:8px}
+  .account-button{font-size:0;gap:4px}
+  .account-button svg{width:13px;height:13px}
+  .page-heading h1{font-size:23px}
+  .page-heading p{font-size:8px;max-width:175px}
+  .session-card{max-width:118px}
+  .session-card small{font-size:6px}
+  .session-card strong{font-size:6px}
+  .session-card span{font-size:6px}
+  .instrument-name small{font-size:5.5px}
+  .instrument-price>strong{font-size:13px}
+  .instrument-price>span{font-size:7px}
+  .module-heading p{font-size:6px}
+  .module-index{display:none}
+  .time-controls button{padding:5px}
+  .chart-host{height:245px}
+  .chart-legend{gap:6px;font-size:5.5px}
+}
