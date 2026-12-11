@@ -172,3 +172,40 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #a7c
 .calc-results .calc-net{background:#14232d}
 .calc-note{margin:12px 14px 15px;color:#778b9d;font-size:8px;line-height:1.65}
 @media(max-width:600px){.calc-input-grid{padding:12px;gap:10px}.calc-results{margin:0 12px}.calc-results>div{padding:11px 7px}.calc-note{margin:11px 12px 13px;font-size:7px}}
+
+
+/* Paper trading simulator */
+.sim-account-grid{display:grid;grid-template-columns:1fr 1fr;background:#0b141d;border-bottom:1px solid #263542}
+.sim-account-grid>div{padding:13px 14px;border-bottom:1px solid #202e39;display:flex;flex-direction:column;gap:7px;min-width:0}
+.sim-account-grid>div:nth-child(odd){border-right:1px solid #202e39}
+.sim-account-grid>div:nth-last-child(-n+2){border-bottom:0}
+.sim-account-grid small,.sim-estimate small{font:7px 'IBM Plex Mono',monospace;color:#7a8fa1;letter-spacing:.5px}
+.sim-account-grid b{font:600 13px 'IBM Plex Mono',monospace;color:#dce6ed;overflow-wrap:anywhere}
+.sim-account-grid b i{font:7px 'IBM Plex Mono',monospace;color:#8498a9;font-style:normal}
+.sim-create{padding:13px 14px 14px;border-bottom:1px solid #273542}
+.sim-subhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sim-subhead>b,.sim-positions-head>b{font:8px 'IBM Plex Mono',monospace;letter-spacing:.7px;color:#c4d1dc}
+.sim-subhead>span{font:7px 'IBM Plex Mono',monospace;color:#8295a7;text-align:right}
+.sim-create .calc-directions{padding:12px 0 0}
+.sim-create .calc-input-grid{padding:12px 0}
+.sim-estimate{display:flex;flex-direction:column;justify-content:center;gap:7px;min-width:0}
+.sim-estimate b{font:10px 'IBM Plex Mono',monospace;color:#cbd9e3}
+.sim-open-button{height:39px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #4b806d;background:#18372d;color:#81d9b8;font:9px 'IBM Plex Mono',monospace;letter-spacing:.5px}
+.sim-open-button:disabled{opacity:.4}
+.sim-notice{margin:10px 0 0;color:#a9c2d3;font-size:8px;line-height:1.5}
+.sim-positions-head{display:flex;align-items:center;justify-content:space-between;padding:13px 14px 9px}
+.sim-positions-head>b span{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-left:4px;background:#203444;color:#bcd2e4;border-radius:50%;font-size:8px}
+.sim-positions-head>button{border:0;background:transparent;color:#a88d78;font:7px 'IBM Plex Mono',monospace;letter-spacing:.4px}
+.sim-empty{padding:17px 14px;text-align:center;color:#788d9f;font-size:8px;line-height:1.6}
+.sim-position-list{padding:0 12px 6px;display:flex;flex-direction:column;gap:8px}
+.sim-position{padding:11px;border:1px solid #2b3c49;background:#0b141d}
+.sim-position-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sim-position-title>b{font:10px 'IBM Plex Mono',monospace;color:#dce6ed}
+.sim-position-title>b i{font-style:normal;font-size:8px;margin-left:5px}
+.sim-position-title>span{font:7px 'IBM Plex Mono',monospace;color:#8295a7;text-align:right}
+.sim-position-data{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:11px 0}
+.sim-position-data>span{display:flex;flex-direction:column;gap:4px;color:#73899b;font:7px 'IBM Plex Mono',monospace}
+.sim-position-data b{color:#c6d3dd;font-size:8px;overflow-wrap:anywhere}
+.sim-position>button{width:100%;height:29px;border:1px solid #65434a;background:#2b1d23;color:#e38b96;font:8px 'IBM Plex Mono',monospace;letter-spacing:.5px}
+.sim-position>button:disabled{opacity:.4}
+@media(max-width:600px){.sim-account-grid>div{padding:11px}.sim-account-grid b{font-size:11px}.sim-create{padding:12px}.sim-positions-head{padding:12px}.sim-position-list{padding-left:10px;padding-right:10px}}
