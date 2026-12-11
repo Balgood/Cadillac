@@ -28,6 +28,12 @@ export default function App() {
   const [calcEntry, setCalcEntry] = useState('');
   const [calcExit, setCalcExit] = useState('');
   const [calcFee, setCalcFee] = useState('0.05');
+  const [simMargin, setSimMargin] = useState('100');
+  const [simLeverage, setSimLeverage] = useState('5');
+  const [simSide, setSimSide] = useState('LONG');
+  const [simFee, setSimFee] = useState('0.05');
+  const [simAccount, setSimAccount] = useState(() => { try { const saved = JSON.parse(localStorage.getItem('cadillac-sim-v1')); return saved && Number.isFinite(saved.balance) && Array.isArray(saved.positions) ? saved : { balance: 10000, positions: [] }; } catch { return { balance: 10000, positions: [] }; } });
+  const [simNotice, setSimNotice] = useState('');
   const [status, setStatus] = useState('Connecting to OKX');
   const [updated, setUpdated] = useState(null);
   const chartHost = useRef(null);
@@ -115,6 +121,32 @@ export default function App() {
     return { notional, quantity, gross, fees, net: gross - fees, roi: gross / margin * 100 };
   }, [calcSide, calcMargin, calcLeverage, calcEntry, calcExit, calcFee]);
   const rows = useMemo(() => PAIRS.map(id => markets.find(m => m.instId === id)).filter(Boolean), [markets]);
+  const simMarks = useMemo(() => Object.fromEntries(PAIRS.map(id => [id, Number(markets.find(m => m.instId === id)?.last) || (id === pair ? Number(ticker?.last) : 0)])), [markets, pair, ticker]);
+  const simUsedMargin = simAccount.positions.reduce((sum, p) => sum + p.margin, 0);
+  const simUnrealized = simAccount.positions.reduce((sum, p) => { const mark = simMarks[p.pair]; return sum + (mark > 0 ? (p.side === 'LONG' ? mark - p.entry : p.entry - mark) * p.quantity : 0); }, 0);
+  const simEquity = simAccount.balance + simUnrealized;
+  const simAvailable = simEquity - simUsedMargin;
+  useEffect(() => { try { localStorage.setItem('cadillac-sim-v1', JSON.stringify(simAccount)); } catch {} }, [simAccount]);
+  const openSimPosition = () => {
+    const margin = Number(simMargin), leverage = Number(simLeverage), fee = Number(simFee) / 100, entry = Number(simMarks[pair]);
+    if (!Number.isFinite(margin) || !Number.isFinite(leverage) || !Number.isFinite(fee) || margin <= 0 || leverage <= 0 || fee < 0 || !Number.isFinite(entry) || entry <= 0) { setSimNotice('Enter valid margin, leverage and wait for a live market price.'); return; }
+    if (margin > simAvailable) { setSimNotice('Insufficient available virtual margin.'); return; }
+    const notional = margin * leverage, quantity = notional / entry, openFee = notional * fee;
+    if (openFee >= margin) { setSimNotice('Fee is too large for this margin.'); return; }
+    setSimAccount(prev => ({ ...prev, balance: prev.balance - openFee, positions: [...prev.positions, { id: `${Date.now()}-${Math.random().toString(36).slice(2,7)}`, pair, side: simSide, entry, quantity, margin, leverage, openFee, feeRate: fee, openedAt: new Date().toISOString() }] }));
+    setSimNotice(`${simSide} ${pair.replace('-USDT-SWAP','')} position opened in simulation.`);
+  };
+  const closeSimPosition = id => {
+    const position = simAccount.positions.find(p => p.id === id);
+    if (!position) return;
+    const mark = simMarks[position.pair];
+    if (!Number.isFinite(mark) || mark <= 0) { setSimNotice('Cannot close: live price is unavailable.'); return; }
+    const gross = (position.side === 'LONG' ? mark - position.entry : position.entry - mark) * position.quantity;
+    const closeFee = position.quantity * mark * position.feeRate;
+    setSimAccount(prev => ({ ...prev, balance: prev.balance + gross - closeFee, positions: prev.positions.filter(p => p.id !== id) }));
+    setSimNotice(`Position closed. Realized PnL: ${gross - position.openFee - closeFee >= 0 ? '+' : ''}${price(gross - position.openFee - closeFee)} USDT.`);
+  };
+  const resetSimAccount = () => { if (window.confirm('Reset simulator to 10,000 USDT and close all virtual positions?')) { setSimAccount({ balance: 10000, positions: [] }); setSimNotice('Virtual account reset to 10,000 USDT.'); } };
 
   return <main className="terminal">
     <header className="masthead">
@@ -178,6 +210,30 @@ export default function App() {
             <div><small>GROSS ROI ON MARGIN</small><b className={calc?(calc.roi>=0?'positive':'negative'):''}>{calc?(calc.roi>=0?'+':'')+calc.roi.toFixed(2)+'%':'—'}</b></div>
           </div>
           <p className="calc-note">Illustrative estimate only. Assumes a linear USDT contract and the fee rate entered above. Excludes funding, slippage, tiered fees and maintenance margin. No liquidation price is shown; actual liquidation depends on exchange risk tiers and account settings.</p>
+        </section>
+        <section className="module simulator-module" id="simulator">
+          <div className="module-heading"><div><span className="module-index">B / 05</span><div><h2>Trading simulator</h2><p>Virtual USDT account · saved on this device</p></div></div><span className="calc-tag">PAPER MODE</span></div>
+          <div className="sim-account-grid">
+            <div><small>ACCOUNT EQUITY</small><b>{price(simEquity)} <i>USDT</i></b></div>
+            <div><small>AVAILABLE MARGIN</small><b>{price(simAvailable)} <i>USDT</i></b></div>
+            <div><small>USED MARGIN</small><b>{price(simUsedMargin)} <i>USDT</i></b></div>
+            <div><small>UNREALIZED PNL</small><b className={simUnrealized>=0?'positive':'negative'}>{simUnrealized>=0?'+':''}{price(simUnrealized)} <i>USDT</i></b></div>
+          </div>
+          <div className="sim-create">
+            <div className="sim-subhead"><b>OPEN VIRTUAL POSITION</b><span>{pair.replace('-USDT-SWAP','')} · MARK {price(simMarks[pair])}</span></div>
+            <div className="calc-directions"><button className={simSide==='LONG'?'calc-long active':'calc-long'} onClick={()=>setSimSide('LONG')}>LONG</button><button className={simSide==='SHORT'?'calc-short active':'calc-short'} onClick={()=>setSimSide('SHORT')}>SHORT</button></div>
+            <div className="calc-input-grid">
+              <label>MARGIN (USDT)<input type="number" min="0" step="any" value={simMargin} onChange={e=>setSimMargin(e.target.value)}/></label>
+              <label>LEVERAGE (X)<input type="number" min="0" max="125" step="any" value={simLeverage} onChange={e=>setSimLeverage(e.target.value)}/></label>
+              <label>TAKER FEE (%)<input type="number" min="0" step="any" value={simFee} onChange={e=>setSimFee(e.target.value)}/></label>
+              <div className="sim-estimate"><small>POSITION NOTIONAL</small><b>{Number(simMargin)>0&&Number(simLeverage)>0?price(Number(simMargin)*Number(simLeverage)):'—'} USDT</b></div>
+            </div>
+            <button className="sim-open-button" onClick={openSimPosition} disabled={!simMarks[pair]}>OPEN {simSide} POSITION <ArrowUpRight size={13}/></button>
+            {simNotice&&<p className="sim-notice" role="status">{simNotice}</p>}
+          </div>
+          <div className="sim-positions-head"><b>OPEN POSITIONS <span>{simAccount.positions.length}</span></b><button onClick={resetSimAccount}>RESET ACCOUNT</button></div>
+          {simAccount.positions.length ? <div className="sim-position-list">{simAccount.positions.map(p=>{const mark=simMarks[p.pair];const pnl=mark>0?(p.side==='LONG'?mark-p.entry:p.entry-mark)*p.quantity:0;return <div className="sim-position" key={p.id}><div className="sim-position-title"><b>{p.pair.replace('-USDT-SWAP','')} <i className={p.side==='LONG'?'positive':'negative'}>{p.side}</i></b><span>{p.leverage}x · {price(p.margin)} USDT margin</span></div><div className="sim-position-data"><span>ENTRY <b>{price(p.entry)}</b></span><span>MARK <b>{mark>0?price(mark):'—'}</b></span><span>SIZE <b>{p.quantity.toFixed(6)}</b></span><span>UNREALIZED <b className={pnl>=0?'positive':'negative'}>{pnl>=0?'+':''}{price(pnl)} USDT</b></span></div><button onClick={()=>closeSimPosition(p.id)} disabled={!mark}>CLOSE POSITION</button></div>})}</div> : <div className="sim-empty">No open virtual positions. Open a simulated Long or Short to begin.</div>}
+          <p className="calc-note">Paper trading only. Starts with 10,000 virtual USDT. Positions and balance are stored in this browser on this device. Market prices come from the public OKX feed. Fees are estimates; funding, slippage, liquidation and exchange margin tiers are not simulated.</p>
         </section>
         <section className="module risk-module" id="risk"><div className="module-heading"><div><span className="module-index">B / 02</span><div><h2>Risk monitor</h2><p>Account exposure</p></div></div></div><div className="risk-empty"><div className="risk-ring"><ShieldCheck size={20}/></div><b>Awaiting account link</b><p>Margin ratio, liquidation distance and exposure metrics will appear here after secure integration.</p><span>MODULE IN DEVELOPMENT</span></div></section>
         <div className="disclaimer"><b>RISK NOTICE</b><p>Perpetual futures use leverage and can result in rapid losses. Market data is informational and may be delayed.</p><a href="https://www.okx.com/docs-v5/en/" target="_blank" rel="noreferrer">API DOCUMENTATION <ArrowUpRight size={11}/></a></div>
