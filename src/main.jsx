@@ -1,8 +1,23 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App.jsx';
-import './styles.css';
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { PrivyProvider } from "@privy-io/react-auth";
+import { base } from "viem/chains";
+import App from "./App.jsx";
+import "./styles.css";
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode><App /></React.StrictMode>
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <PrivyProvider
+      appId="cmxj9mrsn010u0hjieoluay9k"
+      config={{
+        loginMethods: ["email", "wallet", "google"],
+        appearance: { theme: "dark", accentColor: "#ad82ff", walletChainType: "ethereum" },
+        defaultChain: base,
+        supportedChains: [base],
+        embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } }
+      }}
+    >
+      <App />
+    </PrivyProvider>
+  </React.StrictMode>
 );
