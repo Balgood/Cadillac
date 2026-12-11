@@ -190,9 +190,9 @@ export default function App() {
   const resetSimAccount = () => { if (window.confirm('Reset simulator to 10,000 USDT and close all virtual positions?')) { setSimAccount({ balance: 10000, positions: [], history: [] }); setSimNotice('Virtual account and trade history reset to 10,000 USDT.'); } };
   const exportSimHistory = () => {
     if (!simHistory.length) return;
-    const columns = ['Closed At','Opened At','Instrument','Side','Entry Price','Exit Price','Quantity','Margin USDT','Leverage','Gross PnL USDT','Open Fee USDT','Close Fee USDT','Net PnL USDT','Net ROI %'];
+    const columns = ['Closed At','Opened At','Instrument','Side','Entry Price','Exit Price','Quantity','Margin USDT','Leverage','Close Reason','Gross PnL USDT','Open Fee USDT','Close Fee USDT','Net PnL USDT','Net ROI %'];
     const cell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const records = simHistory.map(t => [t.closedAt,t.openedAt,t.pair,t.side,t.entry,t.exit,t.quantity,t.margin,t.leverage,t.grossPnl,t.openFee,t.closeFee,t.netPnl,t.roi]);
+    const records = simHistory.map(t => [t.closedAt,t.openedAt,t.pair,t.side,t.entry,t.exit,t.quantity,t.margin,t.leverage,t.closeReason || 'MANUAL',t.grossPnl,t.openFee,t.closeFee,t.netPnl,t.roi]);
     const csv = [columns, ...records].map(row => row.map(cell).join(',')).join('\r\n');
     const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
