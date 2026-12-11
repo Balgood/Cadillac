@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { usePrivy, useWallets } from '@privy-io/react-auth';
 import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot, Copy, ChevronRight } from 'lucide-react';
 
 const features = [
@@ -40,6 +41,11 @@ function normalizeToken(t, i) {
 function scrollTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
 export default function App() {
+  const { ready: privyReady, authenticated, user, login, logout } = usePrivy();
+  const { wallets } = useWallets();
+  const connectedWallet = wallets?.[0];
+  const walletAddress = connectedWallet?.address || user?.wallet?.address || '';
+  const shortAddress = walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) : '';
   const [menuOpen, setMenuOpen] = useState(false);
   const [tab, setTab] = useState('Trending');
   const [query, setQuery] = useState('');
@@ -79,7 +85,7 @@ export default function App() {
         <a href="#market" onClick={() => setMenuOpen(false)}>Discover</a>
         <a href="#roadmap" onClick={() => setMenuOpen(false)}>Roadmap</a>
       </nav>
-      <div className="nav-actions"><button className="icon-button account" onClick={() => notify('Wallet connection will be available when Privy is configured.')} aria-label="Account"><Wallet size={17}/></button><button className="launch-button" onClick={() => scrollTo('launch')}>Launch App <ArrowUpRight size={14}/></button><button className="icon-button menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button></div>
+      <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button><button className="launch-button" onClick={() => authenticated ? scrollTo("launch") : login()} disabled={!privyReady}>{authenticated ? "Open Dashboard" : "Connect Wallet"} <ArrowUpRight size={14}/></button><button className="icon-button menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
 
     <section className="hero section-wrap" id="home">
@@ -94,10 +100,10 @@ export default function App() {
       <div className="agent-wrap" id="launch">
         <div className="agent-window">
           <div className="window-bar"><div className="window-dots"><i/><i/><i/></div><span>CLANKDO / COMMAND CENTER</span><Command size={13}/></div>
-          <div className="agent-greeting"><div className="agent-avatar">c.</div><div><strong>Hey, I’m Clankdo.</strong><small>Your on-chain agent wallet</small></div><span className="network-pill">ON BASE</span></div>
-          <div className="command-panel"><small>A LITTLE GLIMPSE OF WHAT’S NEXT</small><strong>What do you want to do today?</strong><div className="suggestions"><button onClick={() => setCommand('Deploy a token on Clanker')}>Deploy a token on Clanker</button><button onClick={() => setCommand('Swap on Base')}>Swap on Base</button></div></div>
+          <div className="agent-greeting"><div className="agent-avatar">c.</div><div><strong>{authenticated ? "Wallet connected" : "Hey, I’m Clankdo."}</strong><small>{authenticated ? shortAddress : "Your on-chain agent wallet"}</small></div><span className="network-pill">ON BASE</span></div>
+          <div className="command-panel"><small>{authenticated ? "YOUR BASE WALLET IS CONNECTED" : "A LITTLE GLIMPSE OF WHAT’S NEXT"}</small><strong>{authenticated ? "Your wallet is ready." : "What do you want to do today?"}</strong><div className="suggestions"><button onClick={() => setCommand('Deploy a token on Clanker')}>Deploy a token on Clanker</button><button onClick={() => setCommand('Swap on Base')}>Swap on Base</button></div></div>
           <form className="command-input" onSubmit={submitCommand}><input value={command} onChange={e => setCommand(e.target.value)} placeholder="Try a command..." aria-label="Agent command"/><button aria-label="Submit command"><ArrowUpRight size={15}/></button></form>
-          <div className="agent-foot"><span>Command features coming soon</span><Sparkles size={14}/></div>
+          <div className="agent-foot"><span>{authenticated ? "Wallet authentication active · Base" : "Command features coming soon"}</span><Sparkles size={14}/></div>
           <div className="window-network"><span/> BASE NETWORK</div>
         </div>
         <div className="agent-caption"><ShieldCheck size={14}/> Less noise. More onchain.</div>
