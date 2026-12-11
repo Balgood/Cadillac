@@ -149,3 +149,26 @@ button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #a7c
 .book-mid small{margin-left:7px;color:#72879a;font:7px 'IBM Plex Mono',monospace}
 .book-empty{padding:14px;text-align:center;color:#728598;font:8px 'IBM Plex Mono',monospace}
 @media(max-width:600px){.book-columns{padding-left:12px;padding-right:12px}.book-row{height:23px}.book-mid{margin-left:12px;margin-right:12px}}
+
+
+/* Futures position calculator */
+.calc-tag{font:8px 'IBM Plex Mono',monospace;letter-spacing:.8px;color:#8fcdb8;border:1px solid #315544;padding:5px 7px}
+.calc-directions{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:13px 14px 0}
+.calc-directions button{height:34px;background:#101b24;border:1px solid #344555;color:#8da0b1;font:9px 'IBM Plex Mono',monospace;letter-spacing:.7px}
+.calc-directions .calc-long.active{background:#18372d;border-color:#4b826b;color:#75dbb7}
+.calc-directions .calc-short.active{background:#39252b;border-color:#80505a;color:#f08b98}
+.calc-input-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px}
+.calc-input-grid label{display:flex;flex-direction:column;gap:6px;color:#8194a6;font:7px 'IBM Plex Mono',monospace;letter-spacing:.5px;min-width:0}
+.calc-input-grid input{width:100%;height:36px;min-width:0;border:1px solid #2c3d4c;background:#09121a;color:#dce6ee;padding:0 9px;font:10px 'IBM Plex Mono',monospace;border-radius:0;outline:none}
+.calc-input-grid input:focus{border-color:#7899b5}
+.calc-input-grid input::placeholder{color:#536779}
+.calc-input-grid input::-webkit-inner-spin-button,.calc-input-grid input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.calc-results{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #273542;border-bottom:1px solid #273542;margin:0 14px}
+.calc-results>div{display:flex;flex-direction:column;gap:7px;padding:12px 9px;border-bottom:1px solid #202d38;min-width:0}
+.calc-results>div:nth-child(odd){border-right:1px solid #202d38}
+.calc-results>div:nth-last-child(-n+2){border-bottom:0}
+.calc-results small{font:7px 'IBM Plex Mono',monospace;color:#75899b;letter-spacing:.4px}
+.calc-results b{font:10px 'IBM Plex Mono',monospace;color:#d5e0e8;overflow-wrap:anywhere}
+.calc-results .calc-net{background:#14232d}
+.calc-note{margin:12px 14px 15px;color:#778b9d;font-size:8px;line-height:1.65}
+@media(max-width:600px){.calc-input-grid{padding:12px;gap:10px}.calc-results{margin:0 12px}.calc-results>div{padding:11px 7px}.calc-note{margin:11px 12px 13px;font-size:7px}}
