@@ -22,6 +22,12 @@ export default function App() {
   const [markets, setMarkets] = useState([]);
   const [candles, setCandles] = useState([]);
   const [book, setBook] = useState({ asks: [], bids: [] });
+  const [calcSide, setCalcSide] = useState('LONG');
+  const [calcMargin, setCalcMargin] = useState('100');
+  const [calcLeverage, setCalcLeverage] = useState('5');
+  const [calcEntry, setCalcEntry] = useState('');
+  const [calcExit, setCalcExit] = useState('');
+  const [calcFee, setCalcFee] = useState('0.05');
   const [status, setStatus] = useState('Connecting to OKX');
   const [updated, setUpdated] = useState(null);
   const chartHost = useRef(null);
@@ -100,6 +106,14 @@ export default function App() {
   }, [candles]);
 
   const change = ticker?.open24h ? (Number(ticker.last)/Number(ticker.open24h)-1)*100 : null;
+  const calc = useMemo(() => {
+    const margin = Number(calcMargin), leverage = Number(calcLeverage), entry = Number(calcEntry), exit = Number(calcExit), feeRate = Number(calcFee) / 100;
+    if (![margin, leverage, entry, exit, feeRate].every(Number.isFinite) || margin <= 0 || leverage <= 0 || entry <= 0 || exit <= 0 || feeRate < 0) return null;
+    const notional = margin * leverage, quantity = notional / entry;
+    const gross = (calcSide === 'LONG' ? exit - entry : entry - exit) * quantity;
+    const fees = (notional + quantity * exit) * feeRate;
+    return { notional, quantity, gross, fees, net: gross - fees, roi: gross / margin * 100 };
+  }, [calcSide, calcMargin, calcLeverage, calcEntry, calcExit, calcFee]);
   const rows = useMemo(() => PAIRS.map(id => markets.find(m => m.instId === id)).filter(Boolean), [markets]);
 
   return <main className="terminal">
@@ -144,6 +158,26 @@ export default function App() {
           <div className="book-mid">{book.asks.length && book.bids.length ? price((book.asks[book.asks.length-1].price + book.bids[0].price)/2) : '—'} <small>MID PRICE</small></div>
           <div className="book-side bids">{book.bids.map((level,i)=><div className="book-row" key={`b-${i}`}><i style={{width:`${Math.min(100,level.size/(Math.max(...book.bids.map(x=>x.size),1))*100)}%`}}/><b>{price(level.price)}</b><span>{level.size.toFixed(3)}</span></div>)}</div>
           {!book.asks.length&&!book.bids.length&&<div className="book-empty">Waiting for order book snapshot…</div>}
+        </section>
+        <section className="module calculator-module" id="calculator">
+          <div className="module-heading"><div><span className="module-index">B / 04</span><div><h2>Position calculator</h2><p>Linear USDT perpetual · estimated values</p></div></div><span className="calc-tag">NO ORDERS</span></div>
+          <div className="calc-directions"><button className={calcSide==='LONG'?'calc-long active':'calc-long'} onClick={()=>setCalcSide('LONG')}>LONG</button><button className={calcSide==='SHORT'?'calc-short active':'calc-short'} onClick={()=>setCalcSide('SHORT')}>SHORT</button></div>
+          <div className="calc-input-grid">
+            <label>INITIAL MARGIN (USDT)<input type="number" min="0" step="any" value={calcMargin} onChange={e=>setCalcMargin(e.target.value)} /></label>
+            <label>LEVERAGE (X)<input type="number" min="0" step="any" value={calcLeverage} onChange={e=>setCalcLeverage(e.target.value)} /></label>
+            <label>ENTRY PRICE<input type="number" min="0" step="any" placeholder={ticker?.last || 'Enter price'} value={calcEntry} onChange={e=>setCalcEntry(e.target.value)} /></label>
+            <label>EXIT / MARK PRICE<input type="number" min="0" step="any" placeholder="Enter price" value={calcExit} onChange={e=>setCalcExit(e.target.value)} /></label>
+            <label>TAKER FEE (%)<input type="number" min="0" step="any" value={calcFee} onChange={e=>setCalcFee(e.target.value)} /></label>
+          </div>
+          <div className="calc-results">
+            <div><small>POSITION NOTIONAL</small><b>{calc?price(calc.notional)+' USDT':'—'}</b></div>
+            <div><small>POSITION SIZE</small><b>{calc?calc.quantity.toFixed(6)+' '+pair.split('-')[0]:'—'}</b></div>
+            <div><small>GROSS PNL</small><b className={calc?(calc.gross>=0?'positive':'negative'):''}>{calc?(calc.gross>=0?'+':'')+price(calc.gross)+' USDT':'—'}</b></div>
+            <div><small>EST. ROUND-TRIP FEES</small><b>{calc?price(calc.fees)+' USDT':'—'}</b></div>
+            <div className="calc-net"><small>ESTIMATED NET PNL</small><b className={calc?(calc.net>=0?'positive':'negative'):''}>{calc?(calc.net>=0?'+':'')+price(calc.net)+' USDT':'—'}</b></div>
+            <div><small>GROSS ROI ON MARGIN</small><b className={calc?(calc.roi>=0?'positive':'negative'):''}>{calc?(calc.roi>=0?'+':'')+calc.roi.toFixed(2)+'%':'—'}</b></div>
+          </div>
+          <p className="calc-note">Illustrative estimate only. Assumes a linear USDT contract and the fee rate entered above. Excludes funding, slippage, tiered fees and maintenance margin. No liquidation price is shown; actual liquidation depends on exchange risk tiers and account settings.</p>
         </section>
         <section className="module risk-module" id="risk"><div className="module-heading"><div><span className="module-index">B / 02</span><div><h2>Risk monitor</h2><p>Account exposure</p></div></div></div><div className="risk-empty"><div className="risk-ring"><ShieldCheck size={20}/></div><b>Awaiting account link</b><p>Margin ratio, liquidation distance and exposure metrics will appear here after secure integration.</p><span>MODULE IN DEVELOPMENT</span></div></section>
         <div className="disclaimer"><b>RISK NOTICE</b><p>Perpetual futures use leverage and can result in rapid losses. Market data is informational and may be delayed.</p><a href="https://www.okx.com/docs-v5/en/" target="_blank" rel="noreferrer">API DOCUMENTATION <ArrowUpRight size={11}/></a></div>
