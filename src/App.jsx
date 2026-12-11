@@ -33,7 +33,28 @@ export default function App() {
   const [command, setCommand] = useState('');
   const [notice, setNotice] = useState('');
   const [showAll, setShowAll] = useState(false);
-  const filtered = useMemo(() => tokens.filter(t => (t.name + ' ' + t.ticker).toLowerCase().includes(query.toLowerCase())), [query]);
+  const [tokens, setTokens] = useState([]);
+  const [marketLoading, setMarketLoading] = useState(true);
+  const [marketError, setMarketError] = useState('');
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const response = await fetch('/api/tokens');
+        if (!response.ok) throw new Error('Clanker API returned ' + response.status);
+        const payload = await response.json();
+        const rows = Array.isArray(payload) ? payload : payload.tokens || payload.data?.tokens || payload.data || payload.results || [];
+        if (!Array.isArray(rows)) throw new Error('Unexpected token data format');
+        if (active) { setTokens(rows.map(normalizeToken)); setMarketError(rows.length ? '' : 'No Base tokens were returned.'); }
+      } catch (error) {
+        if (active) setMarketError('Live market data is temporarily unavailable.');
+      } finally { if (active) setMarketLoading(false); }
+    };
+    load();
+    const timer = window.setInterval(load, 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+  const filtered = useMemo(() => tokens.filter(t => (t.name + ' ' + t.ticker).toLowerCase().includes(query.toLowerCase())), [tokens, query]);
   const notify = (msg) => { setNotice(msg); window.setTimeout(() => setNotice(''), 2800); };
   const submitCommand = (e) => { e.preventDefault(); if (!command.trim()) return; notify('Agent command interface is coming soon. No transaction was sent.'); };
 
