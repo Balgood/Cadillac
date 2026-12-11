@@ -167,8 +167,8 @@ export default function App() {
     const columns = ['Closed At','Opened At','Instrument','Side','Entry Price','Exit Price','Quantity','Margin USDT','Leverage','Gross PnL USDT','Open Fee USDT','Close Fee USDT','Net PnL USDT','Net ROI %'];
     const cell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const records = simHistory.map(t => [t.closedAt,t.openedAt,t.pair,t.side,t.entry,t.exit,t.quantity,t.margin,t.leverage,t.grossPnl,t.openFee,t.closeFee,t.netPnl,t.roi]);
-    const csv = [columns, ...records].map(row => row.map(cell).join(',')).join('\\r\\n');
-    const blob = new Blob(['\\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+    const csv = [columns, ...records].map(row => row.map(cell).join(',')).join('\r\n');
+    const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
