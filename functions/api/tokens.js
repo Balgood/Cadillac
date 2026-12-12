@@ -79,11 +79,11 @@ export async function onRequest({ request }) {
   const cursor = incoming.searchParams.get('cursor');
   const topView = incoming.searchParams.get('view') === 'top' && !q;
   const limit = Math.min(60, Math.max(1, Number(incoming.searchParams.get('limit') || 20) || 20));
-  const params = new URLSearchParams({ chainId: '8453', limit: String(limit) });
+  const params = new URLSearchParams({ chainId: '8453', limit: String(limit), includeMarket: 'true' });
   if (q) params.set('q', q);
   if (cursor) params.set('cursor', cursor);
   const attempts = topView
-    ? [{ path: '/api/tokens/trending?chainId=8453', source: 'Clanker Trending' }]
+    ? [{ path: '/api/tokens/trending?chainId=8453&includeMarket=true', source: 'Clanker Trending' }]
     : q || cursor
     ? [{ path: '/api/tokens?' + params.toString(), source: q ? 'Clanker Token Search' : 'Clanker Token List' }]
     : [
@@ -102,8 +102,13 @@ export async function onRequest({ request }) {
           try {
             const market = await requestJson('/api/tokens/' + encodeURIComponent(address) + '/market?chainId=8453');
             const marketRecord = market?.data && !Array.isArray(market.data) ? market.data : market;
-            const m = marketRecord?.attributes && typeof marketRecord.attributes === 'object' ? { ...marketRecord, ...marketRecord.attributes } : marketRecord;
-            return { ...token, marketData: m, ...m };
+            const marketAttrs = marketRecord?.attributes && typeof marketRecord.attributes === 'object' ? marketRecord.attributes : {};
+            const marketNested = marketRecord?.marketData || marketRecord?.market_data || marketRecord?.market || marketRecord?.pool_market_data || {};
+            const m = { ...(marketRecord || {}), ...marketAttrs, ...(marketNested || {}) };
+            const tokenAttrs = token?.attributes && typeof token.attributes === 'object' ? token.attributes : {};
+            const tokenMetadata = token?.metadata || tokenAttrs?.metadata || token?.token?.metadata || {};
+            const tokenImage = token?.imageUrl || token?.image_url || token?.img_url || token?.logoUrl || tokenAttrs?.imageUrl || tokenAttrs?.image_url || tokenAttrs?.img_url || tokenMetadata?.image || tokenMetadata?.imageUrl || token?.token?.imageUrl || token?.token?.image;
+            return { ...token, ...tokenAttrs, ...(tokenImage ? { imageUrl: tokenImage } : {}), marketData: m, ...m };
           } catch { return token; }
         }));
       }
