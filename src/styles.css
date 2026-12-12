@@ -41,3 +41,41 @@
 .builder-success{display:grid;gap:8px;padding:12px;border:1px solid #275447;border-radius:7px;background:#0c1916}
 .builder-success strong{color:#8ce2c8;font-size:11px}.builder-success span{color:#c7b5dc;font:9px 'DM Mono';overflow-wrap:anywhere}.builder-success a{font-size:9px}
 @media(max-width:420px){.agent-builder{padding:12px}.builder-heading span{font-size:6px}.builder-actions button{flex:1}}
+
+
+/* Dedicated Command Center page */
+.command-page{min-height:100vh;background:radial-gradient(ellipse at 76% 20%,#26183a66,transparent 38%),#09080d}
+.command-page .nav{position:relative}
+.command-page .command-nav{display:flex;margin-left:auto}
+.command-page-main{width:min(1120px,100%);margin:0 auto;padding:82px 34px 90px;display:grid;grid-template-columns:.78fr 1fr;gap:8%;align-items:start;min-height:calc(100vh - 150px)}
+.command-page-intro{position:sticky;top:100px;padding-top:20px}
+.command-back{display:inline-block;margin-bottom:38px;color:#a99ab9;text-decoration:none;font-size:10px}
+.command-back:hover{color:#d8c3ff}
+.command-page-intro h1{font-size:clamp(54px,7vw,82px);line-height:.98;letter-spacing:-4px;margin:22px 0}
+.command-page-intro h1 em,.home-command-art h2 em{font-style:normal;color:var(--purple)}
+.command-page-intro>p{max-width:390px;color:#9b94a2;font-size:12px;line-height:1.9}
+.command-trust{display:flex;align-items:center;gap:9px;margin-top:30px;color:#8d8499;font:8px 'DM Mono';letter-spacing:.5px}
+.command-trust svg{color:var(--cyan)}
+.command-workspace{min-width:0}
+.command-workspace .agent-window{padding:0 20px 19px}
+.command-page-note{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:15px;color:#77717f;font:7px 'DM Mono';letter-spacing:.8px}
+.live-dot{width:5px;height:5px;border-radius:50%;background:#75d8c7;box-shadow:0 0 9px #75d8c7}
+.home-command-art{padding:32px 4px 25px;min-height:285px}
+.home-command-art .network-pill{float:right}
+.home-command-art h2{font-size:31px;line-height:1.12;letter-spacing:-1px;margin:28px 0 13px}
+.home-command-art p{max-width:290px;color:#98919f;font-size:10px;line-height:1.8;margin-bottom:22px}
+.home-command-art .primary-button{text-decoration:none}
+@media(max-width:760px){
+ .command-page .nav{padding:0 16px}
+ .command-page .command-nav{display:none}
+ .command-page-main{grid-template-columns:1fr;gap:30px;padding:38px 16px 55px;min-height:0}
+ .command-page-intro{position:static;padding:0}
+ .command-back{margin-bottom:28px}
+ .command-page-intro h1{font-size:56px;margin:17px 0}
+ .command-page-intro>p{font-size:11px}
+ .command-trust{margin-top:18px}
+ .command-workspace .agent-window{padding:0 13px 16px}
+ .command-page-note{font-size:6px}
+ .home-command-art{min-height:0;padding:25px 2px 20px}
+ .home-command-art h2{font-size:27px;margin-top:24px}
+}
