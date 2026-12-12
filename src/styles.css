@@ -79,3 +79,10 @@
  .home-command-art{min-height:0;padding:25px 2px 20px}
  .home-command-art h2{font-size:27px;margin-top:24px}
 }
+
+
+/* Clanker directory search pagination */
+.market-load-more{display:flex;justify-content:center;margin:24px 0 8px}
+.market-load-more button{border:1px solid #4a3b5c;border-radius:7px;background:#15111c;color:#d7c7e8;padding:11px 18px;font-size:10px;font-weight:600;cursor:pointer}
+.market-load-more button:hover{border-color:#a77cf4;color:#fff}
+.market-load-more button:disabled{opacity:.55;cursor:wait}
