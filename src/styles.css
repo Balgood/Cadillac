@@ -88,3 +88,60 @@
 .market-load-more button:disabled{opacity:.55;cursor:wait}
 
 .token-stats-market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.token-stats-market>div{min-width:0}.token-stats-market strong{font-size:10px;white-space:nowrap}.token-stats-market .align-right{text-align:right}@media(max-width:390px){.token-stats-market{gap:4px}.token-stats-market strong{font-size:9px}}
+
+
+/* Cranked orange theme — shared across landing, market and Command Center */
+:root{
+  --purple:#ff8a32;
+  --cyan:#ffb15c;
+  --bg:#0d0906;
+  --panel:#17100b;
+  --line:#3a281b;
+}
+body{background:#0d0906;color:#f8f1e9}
+.site-shell{background:radial-gradient(ellipse at 75% 17%,#7a350f26,transparent 34%),#0d0906}
+.nav{background:#100b07;border-bottom-color:#ff9a3b24}
+.brand-face{background:linear-gradient(145deg,#ffb15c,#e65b16);color:#241006}
+.brand-period{color:#ff8a32}
+.nav-links a:hover,.command-back:hover{color:#ffb15c}
+.launch-button,.primary-button,.analyzer-form button,.builder-actions button{background:linear-gradient(110deg,#ffad52,#f06b22);color:#241006}
+.eyebrow,.command-page-intro h1 em,.home-command-art h2 em{color:#ff9a3b}
+.eyebrow.cyan{color:#ffb15c}
+.eyebrow-dot,.window-dots i{background:#ff8a32;box-shadow:0 0 12px #ff8a32}
+.secondary-button{border-color:#49301d;background:#1b120b;color:#ffc080}
+.base-orb,.agent-foot svg,.command-trust svg{color:#ffad52}
+.agent-window,.feature-card,.idea-card,.token-card,.analysis-result,.token-modal{border-color:#49301f;background:linear-gradient(145deg,#1c130c,#110c08)}
+.agent-avatar{background:linear-gradient(145deg,#ffad52,#d95617);color:#241006}
+.network-pill{border-color:#74431f;color:#ffbd78}
+.command-panel,.command-input,.market-search,.agent-builder{border-color:#49301f;background:#100b07}
+.suggestions button{background:#1c130c;border-color:#49301f;color:#e9c9a8}
+.command-input button{background:#f58a32;color:#241006}
+.agent-caption,.market-tabs,.market-tabs button.active{background:#28180d;border-color:#70401f;color:#ffc080}
+.agent-caption svg,.market-head h2 svg{color:#ffad52}
+.feature-icon{background:#2b190d;color:#ffad52;border-color:#68401f}
+.feature-card button,.analysis-result>a,.token-modal-link{color:#ffb15c}
+.market-section,.roadmap-section{background:#120d08;border-color:#3b2819}
+.market-tabs{background:#1b120b}
+.token-card:hover,.token-card:focus-visible,.market-load-more button:hover{border-color:#ff913c}
+.hot-pill{color:#ffbd78;background:#2b190d;border-color:#70401f}
+.token-avatar.violet,.token-avatar.purple,.token-avatar.blue{color:#ffc080}
+.roadmap-card,.token-modal-stats>div,.token-modal-address{background:#100b07;border-color:#49301f}
+.status.available{color:#ffbd78;background:#2b190d;border-color:#70401f}
+.roadmap-card li:before{background:#ff8a32}
+.roadmap-card:first-child li:before,.live-dot,.window-network span{background:#ffb15c;box-shadow:0 0 9px #ff9a3b}
+.footer>a:last-child,.wallet-short{color:#ffb15c}
+.toast{background:#2a180d;border-color:#75421f;color:#ffe2c2}
+.analyzer-form,.analysis-address,.token-modal-address,.token-modal-stats>div{border-color:#49301f}
+.analysis-address,.token-modal-address span{color:#ffc080}
+.token-card:hover,.token-card:focus-visible{border-color:#ff913c}
+.watch-button.saved{color:#ffc080;border-color:#a65b25;background:#2b190d}
+.watch-button:hover{border-color:#ff9a3b;color:#ffc080}
+.agent-builder input:focus,.agent-builder textarea:focus{border-color:#ff9a3b}
+.builder-success{border-color:#75421f;background:#201208}
+.builder-success strong{color:#ffc080}
+.builder-status a,.builder-success a{color:#ffb15c}
+.command-page{background:radial-gradient(ellipse at 76% 20%,#71320f66,transparent 38%),#0d0906}
+.command-back{color:#c49b78}
+.command-trust svg{color:#ffb15c}
+.market-load-more button{border-color:#70401f;background:#1b120b;color:#ffc080}
+.market-load-more button:hover{border-color:#ff9a3b}
