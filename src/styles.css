@@ -11,3 +11,12 @@
 .token-card-actions{display:flex;align-items:center;gap:8px}.watch-button{width:29px;height:29px;display:grid;place-items:center;border:1px solid #342d3d;border-radius:7px;background:#15121a;color:#8f8798;cursor:pointer}.watch-button.saved{color:#d0a8ff;border-color:#7954a4;background:#251a32}.watch-button:hover{border-color:#a77cf4;color:#d9c2ff}.market-tabs button{white-space:nowrap}
 
 .token-avatar img{width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
+
+
+/* Keep the hero caption clear of the Command Center card */
+.agent-wrap{padding-bottom:0}
+.agent-caption{position:relative;left:auto;bottom:auto;width:max-content;max-width:100%;margin:14px 0 0 auto}
+@media(max-width:760px){
+  .agent-wrap{margin-bottom:0}
+  .agent-caption{margin:14px 0 0 auto}
+}
