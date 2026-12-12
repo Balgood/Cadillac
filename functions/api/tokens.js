@@ -1,14 +1,24 @@
 const BASE = 'https://www.clanker.world';
 
-async function requestJson(path) {
-  const response = await fetch(BASE + path, {
-    headers: { accept: 'application/json', 'user-agent': 'Cadillac-Base-Market/1.3' },
-    cf: { cacheTtl: 15, cacheEverything: true }
-  });
-  const body = await response.text();
-  if (!response.ok) {
-    const hint = body.slice(0, 180).replace(/\s+/g, ' ');
-    throw new Error('HTTP ' + response.status + (hint ? ': ' + hint : ''));
+async function requestJson(path, isSearch = false) {
+  let response;
+  let body = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetch(BASE + path, {
+      headers: { accept: 'application/json', 'user-agent': 'Cranked-Token-Directory/1.4' },
+      cf: { cacheTtl: isSearch ? 2 : 15, cacheEverything: true }
+    });
+    body = await response.text();
+    if (response.ok) break;
+    const retryable = [429, 502, 503, 504].includes(response.status);
+    if (!retryable || attempt === 2) {
+      const error = new Error('Clanker HTTP ' + response.status + (body ? ': ' + body.slice(0, 140).replaceAll('\n', ' ') : ''));
+      error.status = response.status;
+      error.retryAfter = response.headers.get('Retry-After');
+      throw error;
+    }
+    const waitSeconds = Math.min(8, Math.max(1, Number(response.headers.get('Retry-After')) || (attempt === 0 ? 2 : 4)));
+    await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000));
   }
   try { return JSON.parse(body); }
   catch { throw new Error('Clanker returned non-JSON data'); }
@@ -27,8 +37,7 @@ function isTokenRecord(item) {
 function extractTokenRows(payload) {
   // Clanker's token-list endpoint returns JSON:API-style data records.
   if (Array.isArray(payload?.data)) {
-    const rows = payload.data.filter(isTokenRecord);
-    if (rows.length) return rows;
+    return payload.data.filter(isTokenRecord);
   }
   // Trending uses JSON:API relationship records and an address-keyed token map.
   if (Array.isArray(payload?.trending)) {
@@ -68,7 +77,7 @@ export async function onRequest({ request }) {
   const incoming = new URL(request.url);
   const q = (incoming.searchParams.get('q') || '').trim().slice(0, 64);
   const cursor = incoming.searchParams.get('cursor');
-  const limit = Math.min(60, Math.max(1, Number(incoming.searchParams.get('limit') || 30) || 30));
+  const limit = Math.min(60, Math.max(1, Number(incoming.searchParams.get('limit') || 20) || 20));
   const params = new URLSearchParams({ chainId: '8453', limit: String(limit) });
   if (q) params.set('q', q);
   if (cursor) params.set('cursor', cursor);
@@ -81,10 +90,10 @@ export async function onRequest({ request }) {
   const errors = [];
   for (const attempt of attempts) {
     try {
-      const payload = await requestJson(attempt.path);
+      const payload = await requestJson(attempt.path, Boolean(q));
       const rows = extractTokenRows(payload);
-      if (!rows.length) {
-        errors.push({ endpoint: attempt.path, reason: 'No token records found in the documented response collections.', responseShape: shapeOf(payload) });
+      if (!rows.length && !Array.isArray(payload?.data)) {
+        errors.push({ endpoint: attempt.path, reason: 'Clanker returned an unrecognized token response.', responseShape: shapeOf(payload) });
         continue;
       }
       return Response.json({
@@ -100,11 +109,11 @@ export async function onRequest({ request }) {
         }
       });
     } catch (error) {
-      errors.push({ endpoint: attempt.path, reason: error?.message || 'request failed' });
+      errors.push({ endpoint: attempt.path, reason: error?.message || 'request failed', status: error?.status || null, retryAfter: error?.retryAfter || null });
     }
   }
   return Response.json({
     error: 'Clanker did not return a recognizable Base token list.',
     details: errors
-  }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
+  }, { status: errors.some(item => item.status === 503) ? 503 : errors.some(item => item.status === 429) ? 429 : 502, headers: { 'Cache-Control': 'no-store', ...(errors.find(item => item.retryAfter)?.retryAfter ? { 'Retry-After': errors.find(item => item.retryAfter).retryAfter } : {}) } });
 }
