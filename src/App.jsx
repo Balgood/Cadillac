@@ -106,6 +106,7 @@ export default function App() {
   const [command, setCommand] = useState('');
   const [deploymentDraft, setDeploymentDraft] = useState(null);
   const [deploymentEngine, setDeploymentEngine] = useState('clanker');
+  const [ponsLaunchRequest, setPonsLaunchRequest] = useState(null);
   const [deploymentBusy, setDeploymentBusy] = useState(false);
   const [deploymentStage, setDeploymentStage] = useState('');
   const [deploymentError, setDeploymentError] = useState('');
@@ -255,8 +256,42 @@ export default function App() {
   };
   const simulateDeployment = async () => {
     if (deploymentEngine === 'pons') {
-      setDeploymentError('Pons launch is not enabled yet. Its published agent API requires a dedicated signer wallet, while Cranked uses your Privy wallet. We are verifying a direct wallet-signing contract flow before enabling deployment.');
-      setDeploymentStage('draft');
+      setDeploymentBusy(true); setDeploymentError(''); setDeploymentStage('simulating');
+      try {
+        if (!authenticated || !connectedWallet || !walletAddress) throw new Error('Connect a Privy wallet before launching on Pons.');
+        if (!deploymentDraft?.name.trim() || deploymentDraft.name.trim().length > 64 || !/^[A-Za-z0-9]{2,16}$/.test(deploymentDraft.symbol.trim())) throw new Error('Pons requires a name (max 64 characters) and a ticker of 2–16 letters or numbers.');
+        if (deploymentDraft.description.trim().length > 2048) throw new Error('Description must be 2,048 characters or fewer.');
+        await connectedWallet.switchChain(4663);
+        const publicClient = createPublicClient({ chain: robinhoodChain, transport: http('https://rpc.mainnet.chain.robinhood.com') });
+        const [enabled, allowed, fee, configCount] = await Promise.all([
+          publicClient.readContract({ address: PONS_V2_FACTORY, abi: PONS_V2_ABI, functionName: 'launchEnabled' }),
+          publicClient.readContract({ address: PONS_V2_FACTORY, abi: PONS_V2_ABI, functionName: 'canLaunch', args: [walletAddress] }),
+          publicClient.readContract({ address: PONS_V2_FACTORY, abi: PONS_V2_ABI, functionName: 'launchFee' }),
+          publicClient.readContract({ address: PONS_V2_FACTORY, abi: PONS_V2_ABI, functionName: 'launchConfigCount' })
+        ]);
+        if (!enabled) throw new Error('Pons V2 is not currently accepting launches.');
+        if (!allowed) throw new Error('This wallet is not currently allowlisted to launch on Pons.');
+        let configId = -1;
+        for (let i = 0; i < Number(configCount); i++) {
+          const config = await publicClient.readContract({ address: PONS_V2_FACTORY, abi: PONS_V2_ABI, functionName: 'getLaunchConfig', args: [BigInt(i)] });
+          if (config.enabled) { configId = i; break; }
+        }
+        if (configId < 0) throw new Error('Pons has no enabled launch configuration at the moment.');
+        const provider = await connectedWallet.getEthereumProvider();
+        const wallet = createWalletClient({ account: walletAddress, chain: robinhoodChain, transport: custom(provider) });
+        const salt = keccak256(stringToBytes(walletAddress.toLowerCase() + ':' + Date.now() + ':' + Math.random()));
+        const params = {
+          name: deploymentDraft.name.trim(), symbol: deploymentDraft.symbol.trim().toUpperCase(),
+          logo: deploymentDraft.image.trim(), description: deploymentDraft.description.trim(),
+          socials: { twitter: deploymentDraft.socialUrl.trim(), telegram: '', discord: '', website: '', farcaster: '' },
+          creatorFeeRecipient: walletAddress, creatorTaxBps: 0, buybackEnabled: false, expectedEconomics: zeroHash, salt
+        };
+        const { request } = await publicClient.simulateContract({ address: PONS_V2_FACTORY, abi: PONS_V2_ABI, functionName: 'launchToken', args: [params, BigInt(configId), zeroAddress], account: walletAddress, value: fee });
+        setPonsLaunchRequest({ request, fee: fee.toString(), configId, walletAddress });
+        setDeploymentStage('ready');
+        notify('Pons launch simulation passed. Review the launch fee and sign in your wallet.');
+      } catch (error) { setDeploymentStage('draft'); setDeploymentError(error?.shortMessage || error?.message || 'Pons simulation failed.'); }
+      finally { setDeploymentBusy(false); }
       return;
     }
     setDeploymentBusy(true);
@@ -277,6 +312,30 @@ export default function App() {
   };
   const deployToken = async () => {
     if (deploymentStage !== 'ready') return;
+    if (deploymentEngine === 'pons') {
+      if (!ponsLaunchRequest || ponsLaunchRequest.walletAddress.toLowerCase() !== walletAddress.toLowerCase()) { setDeploymentError('Wallet changed. Run simulation again before signing.'); setDeploymentStage('draft'); return; }
+      setDeploymentBusy(true); setDeploymentError(''); setDeploymentStage('sending');
+      let submittedHash = '';
+      try {
+        await connectedWallet.switchChain(4663);
+        const provider = await connectedWallet.getEthereumProvider();
+        const wallet = createWalletClient({ account: walletAddress, chain: robinhoodChain, transport: custom(provider) });
+        submittedHash = await wallet.writeContract(ponsLaunchRequest.request);
+        setDeploymentTx(submittedHash); setDeploymentStage('confirming');
+        const publicClient = createPublicClient({ chain: robinhoodChain, transport: http('https://rpc.mainnet.chain.robinhood.com') });
+        const receipt = await publicClient.waitForTransactionReceipt({ hash: submittedHash });
+        if (receipt.status !== 'success') throw new Error('Pons launch transaction reverted. Check the transaction on Robinhood Explorer.');
+        const logs = await publicClient.getLogs({ address: PONS_V2_FACTORY, fromBlock: receipt.blockNumber, toBlock: receipt.blockNumber });
+        let tokenAddress = '';
+        for (const log of logs) {
+          try { const decoded = decodeEventLog({ abi: PONS_V2_ABI, data: log.data, topics: log.topics }); if (decoded.eventName === 'TokenLaunched' && decoded.args.deployer?.toLowerCase() === walletAddress.toLowerCase()) { tokenAddress = decoded.args.token; break; } } catch {}
+        }
+        if (!tokenAddress) throw new Error('Transaction confirmed, but the token address could not be decoded. Open the transaction to verify the launch.');
+        setDeploymentAddress(tokenAddress); setDeploymentStage('complete'); setPonsLaunchRequest(null); notify('Token launched successfully on Pons.');
+      } catch (error) { setDeploymentStage(submittedHash ? 'uncertain' : 'failed'); setDeploymentError(error?.shortMessage || error?.message || 'Pons deployment failed. Check wallet activity before retrying.'); }
+      finally { setDeploymentBusy(false); }
+      return;
+    }
     setDeploymentBusy(true);
     setDeploymentError('');
     setDeploymentStage('sending');
