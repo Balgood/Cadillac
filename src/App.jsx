@@ -68,6 +68,16 @@ function normalizeToken(t, i) {
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
   return { name, ticker:'$' + String(symbol).replace(/^\$/, ''), symbol:String(symbol).slice(0,1).toUpperCase(), image, poolAddress, price:money(price), marketCap:money(marketCap), change:change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%', volume:volume === null ? '—' : money(volume), date:parsedDate, address, tone:['mint','silver','peach','violet','purple','blue'][i % 6] };
 }
+const UNISWAP_V3 = {
+  factory: '0x33128a8fc17869897dce68ed026d694621f6fdfd',
+  quoter: '0x3d4e44eb1374240ce5f1b871ab261cd16335b76a',
+  router: '0x2626664c2603336e57b271c5c0b26f421741e481',
+  weth: '0x4200000000000000000000000000000000000006'
+};
+const factoryAbi = [{type:'function',name:'getPool',stateMutability:'view',inputs:[{name:'tokenA',type:'address'},{name:'tokenB',type:'address'},{name:'fee',type:'uint24'}],outputs:[{name:'pool',type:'address'}]}];
+const quoterAbi = [{type:'function',name:'quoteExactInputSingle',stateMutability:'nonpayable',inputs:[{name:'params',type:'tuple',components:[{name:'tokenIn',type:'address'},{name:'tokenOut',type:'address'},{name:'amountIn',type:'uint256'},{name:'fee',type:'uint24'},{name:'sqrtPriceLimitX96',type:'uint160'}]}],outputs:[{name:'amountOut',type:'uint256'},{name:'sqrtPriceX96After',type:'uint160'},{name:'initializedTicksCrossed',type:'uint32'},{name:'gasEstimate',type:'uint256'}]}];
+const swapRouterAbi = [{type:'function',name:'exactInputSingle',stateMutability:'payable',inputs:[{name:'params',type:'tuple',components:[{name:'tokenIn',type:'address'},{name:'tokenOut',type:'address'},{name:'fee',type:'uint24'},{name:'recipient',type:'address'},{name:'amountIn',type:'uint256'},{name:'amountOutMinimum',type:'uint256'},{name:'sqrtPriceLimitX96',type:'uint160'}]}],outputs:[{name:'amountOut',type:'uint256'}]}];
+const wethAbi = [{type:'function',name:'deposit',stateMutability:'payable',inputs:[],outputs:[]}];
 function scrollTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
 export default function App() {
@@ -111,6 +121,17 @@ export default function App() {
   const [tokenContractInput, setTokenContractInput] = useState('');
   const [customToken, setCustomToken] = useState(null);
   const [customTokenBalance, setCustomTokenBalance] = useState('0');
+  const [swapTokenIn, setSwapTokenIn] = useState('ETH');
+  const [swapTokenOut, setSwapTokenOut] = useState('0x833589fcd6edb6e08f4c7c32d4f71b54bda02913');
+  const [swapAmount, setSwapAmount] = useState('');
+  const [swapInMeta, setSwapInMeta] = useState(null);
+  const [swapOutMeta, setSwapOutMeta] = useState(null);
+  const [swapQuote, setSwapQuote] = useState(null);
+  const [swapBusy, setSwapBusy] = useState(false);
+  const [swapError, setSwapError] = useState('');
+  const [swapTx, setSwapTx] = useState('');
+  const [swapSlippage, setSwapSlippage] = useState('1');
+
   useEffect(() => {
     try { const saved = JSON.parse(window.localStorage.getItem('cadillac-watchlist') || '[]'); if (Array.isArray(saved)) setWatchlist(saved); } catch { setWatchlist([]); }
     setWatchlistReady(true);
@@ -335,6 +356,70 @@ export default function App() {
     } catch (error) { setWalletError(error?.shortMessage || error?.message || 'Transfer failed. Check your wallet activity before retrying.'); }
     finally { setWalletBusy(false); }
   };
+  const resolveSwapToken = async (value) => {
+    const address = value === 'ETH' ? UNISWAP_V3.weth : value.trim().toLowerCase();
+    if (!/^0x[a-f0-9]{40}$/.test(address)) throw new Error('Enter a valid ERC-20 token address.');
+    const [symbol, decimals] = await Promise.all([
+      basePublicClient.readContract({ address, abi: erc20Abi, functionName: 'symbol' }),
+      basePublicClient.readContract({ address, abi: erc20Abi, functionName: 'decimals' })
+    ]);
+    return { address, symbol: String(symbol), decimals: Number(decimals), native: value === 'ETH' };
+  };
+  const getSwapQuote = async (event) => {
+    event?.preventDefault();
+    setSwapError(''); setSwapQuote(null); setSwapTx('');
+    if (!authenticated || !walletAddress) { setSwapError('Connect your Privy wallet first.'); return; }
+    if (!swapAmount || !Number.isFinite(Number(swapAmount)) || Number(swapAmount) <= 0) { setSwapError('Enter an amount greater than zero.'); return; }
+    if (!/^(0\.1|0\.5|1|2)$/.test(swapSlippage)) { setSwapError('Choose a slippage setting between 0.1% and 2%.'); return; }
+    setSwapBusy(true);
+    try {
+      const [input, output] = await Promise.all([resolveSwapToken(swapTokenIn), resolveSwapToken(swapTokenOut)]);
+      if (input.address === output.address) throw new Error('Choose two different tokens.');
+      const amountIn = parseUnits(swapAmount, input.decimals);
+      const fees = [500, 3000, 10000];
+      const candidates = await Promise.all(fees.map(async fee => {
+        try {
+          const pool = await basePublicClient.readContract({ address: UNISWAP_V3.factory, abi: factoryAbi, functionName: 'getPool', args: [input.address, output.address, fee] });
+          if (!pool || pool === '0x0000000000000000000000000000000000000000') return null;
+          const result = await basePublicClient.readContract({ address: UNISWAP_V3.quoter, abi: quoterAbi, functionName: 'quoteExactInputSingle', args: [{ tokenIn: input.address, tokenOut: output.address, amountIn, fee, sqrtPriceLimitX96: 0n }] });
+          return { fee, amountOut: result[0], gasEstimate: result[3] };
+        } catch { return null; }
+      }));
+      const best = candidates.filter(Boolean).sort((a,b) => a.amountOut > b.amountOut ? -1 : 1)[0];
+      if (!best) throw new Error('No direct Uniswap v3 pool with liquidity was found for this pair on Base.');
+      const minOut = best.amountOut * BigInt(Math.round((100 - Number(swapSlippage)) * 100)) / 10000n;
+      setSwapInMeta(input); setSwapOutMeta(output);
+      setSwapQuote({ ...best, amountIn, minOut, expected: formatUnits(best.amountOut, output.decimals), minimum: formatUnits(minOut, output.decimals) });
+    } catch (error) { setSwapError(error?.shortMessage || error?.message || 'Unable to get a Uniswap quote.'); }
+    finally { setSwapBusy(false); }
+  };
+  const executeSwap = async () => {
+    if (!swapQuote || !swapInMeta || !swapOutMeta) return;
+    if (!window.confirm('Review the swap in your Privy wallet. Continue?')) return;
+    setSwapBusy(true); setSwapError(''); setSwapTx('');
+    try {
+      const walletClient = await walletClientForAction();
+      if (swapInMeta.native) {
+        const wrapHash = await walletClient.writeContract({ account: walletAddress, chain: base, address: UNISWAP_V3.weth, abi: wethAbi, functionName: 'deposit', value: swapQuote.amountIn });
+        await basePublicClient.waitForTransactionReceipt({ hash: wrapHash });
+      }
+      const allowance = await basePublicClient.readContract({ address: swapInMeta.address, abi: erc20Abi, functionName: 'allowance', args: [walletAddress, UNISWAP_V3.router] });
+      if (allowance < swapQuote.amountIn) {
+        const approvalHash = await walletClient.writeContract({ account: walletAddress, chain: base, address: swapInMeta.address, abi: erc20Abi, functionName: 'approve', args: [UNISWAP_V3.router, swapQuote.amountIn] });
+        await basePublicClient.waitForTransactionReceipt({ hash: approvalHash });
+      }
+      const hash = await walletClient.writeContract({
+        account: walletAddress, chain: base, address: UNISWAP_V3.router, abi: swapRouterAbi, functionName: 'exactInputSingle',
+        args: [{ tokenIn: swapInMeta.address, tokenOut: swapOutMeta.address, fee: swapQuote.fee, recipient: walletAddress, amountIn: swapQuote.amountIn, amountOutMinimum: swapQuote.minOut, sqrtPriceLimitX96: 0n }]
+      });
+      setSwapTx(hash);
+      await basePublicClient.waitForTransactionReceipt({ hash });
+      setSwapQuote(null); setSwapAmount('');
+      await loadWalletPortfolio();
+      notify('Uniswap swap confirmed on Base.');
+    } catch (error) { setSwapError(error?.shortMessage || error?.message || 'Swap failed. Check wallet activity before retrying.'); }
+    finally { setSwapBusy(false); }
+  };
   const isCommandPage = (window.location.pathname === '/command' || window.location.pathname === '/command/');
   if (isCommandPage) return <main className="site-shell command-page">
     <header className="nav">
@@ -354,7 +439,20 @@ export default function App() {
             {walletTab==='portfolio' && <div className="wallet-tab-panel"><div className="wallet-asset-row"><span className="wallet-coin">Ξ</span><div><strong>Ethereum</strong><small>ETH · Base</small></div><b>{Number(nativeBalance).toFixed(6)} ETH</b></div>{customToken && <div className="wallet-asset-row"><span className="wallet-coin token-coin">{customToken.symbol.slice(0,2)}</span><div><strong>{customToken.symbol}</strong><small>{customToken.address.slice(0,8)}…{customToken.address.slice(-6)}</small></div><b>{Number(customTokenBalance).toLocaleString('en-US',{maximumFractionDigits:6})}</b></div>}<div className="wallet-add-token"><input value={tokenContractInput} onChange={e=>setTokenContractInput(e.target.value)} placeholder="Add ERC-20 contract address"/><button type="button" onClick={addPortfolioToken} disabled={walletBusy}>Add token</button></div><small className="wallet-footnote">ETH balance is read directly from Base. Add an ERC-20 contract to inspect its balance. Token prices and total USD valuation are not yet available in this wallet view.</small></div>}
             {walletTab==='receive' && <div className="wallet-tab-panel wallet-receive"><img alt="Wallet address QR code" src={'https://api.qrserver.com/v1/create-qr-code/?size=168x168&data='+encodeURIComponent(walletAddress)}/><div><strong>Receive on Base</strong><p>Send only Base-compatible assets to this address. Sending assets on another network may result in permanent loss.</p><button type="button" onClick={()=>{navigator.clipboard?.writeText(walletAddress);notify('Wallet address copied.');}}>Copy wallet address</button></div></div>}
             {walletTab==='send' && <form className="wallet-tab-panel wallet-send" onSubmit={sendWalletAsset}><label>Asset<select value={sendAsset} onChange={e=>setSendAsset(e.target.value)}><option value="ETH">ETH</option>{customToken && <option value="TOKEN">{customToken.symbol}</option>}</select></label><label>Recipient address<input value={sendTo} onChange={e=>setSendTo(e.target.value)} placeholder="0x…" autoComplete="off"/></label><label>Amount<input value={sendAmount} onChange={e=>setSendAmount(e.target.value)} placeholder="0.00" inputMode="decimal"/></label><button type="submit" disabled={walletBusy}>{walletBusy?'Waiting for wallet…':'Review & send'}</button><small>Transactions are signed by your Privy wallet. Network: Base mainnet.</small></form>}
-            {walletTab==='swap' && <div className="wallet-tab-panel wallet-swap"><span className="swap-mark">⇄</span><strong>Swap on Base</strong><p>Swap routing is not yet connected to Cranked. You can trade using Uniswap on Base without leaving your wallet custody.</p><a href="https://app.uniswap.org/swap?chain=base" target="_blank" rel="noreferrer">Open Uniswap on Base <ArrowUpRight size={14}/></a><small>Direct in-app swaps require a swap aggregator integration and its API configuration. No swap transaction is sent from this panel.</small></div>}
+            {walletTab==='swap' && <div className="wallet-tab-panel wallet-swap wallet-swap-form">
+              <div className="swap-heading"><span className="swap-mark">⇄</span><div><strong>Swap on Base</strong><small>UNISWAP V3 · DIRECT ON-CHAIN ROUTING</small></div></div>
+              <form onSubmit={getSwapQuote}>
+                <label>Pay with<select value={swapTokenIn} onChange={e=>{setSwapTokenIn(e.target.value);setSwapQuote(null);}}><option value="ETH">ETH (wrapped to WETH)</option>{customToken && <option value={customToken.address}>{customToken.symbol}</option>}<option value={UNISWAP_V3.weth}>WETH</option><option value="0x833589fcd6edb6e08f4c7c32d4f71b54bda02913">USDC</option></select></label>
+                <label>Receive token address<input value={swapTokenOut} onChange={e=>{setSwapTokenOut(e.target.value);setSwapQuote(null);}} placeholder="ERC-20 address on Base"/></label>
+                <label>Amount<input value={swapAmount} onChange={e=>{setSwapAmount(e.target.value);setSwapQuote(null);}} placeholder="0.00" inputMode="decimal"/></label>
+                <label>Slippage<select value={swapSlippage} onChange={e=>setSwapSlippage(e.target.value)}><option value="0.1">0.1%</option><option value="0.5">0.5%</option><option value="1">1.0%</option><option value="2">2.0%</option></select></label>
+                <button type="submit" disabled={swapBusy || !authenticated}>{swapBusy?'Fetching quote…':'Get swap quote'}</button>
+              </form>
+              {swapQuote && <div className="swap-quote"><div><small>ESTIMATED RECEIVE</small><strong>{Number(swapQuote.expected).toLocaleString('en-US',{maximumFractionDigits:8})} {swapOutMeta?.symbol}</strong></div><p>Minimum received: {Number(swapQuote.minimum).toLocaleString('en-US',{maximumFractionDigits:8})} {swapOutMeta?.symbol}</p><p>Uniswap v3 fee tier: {(swapQuote.fee/10000).toFixed(2)}% · Slippage: {swapSlippage}%</p><button type="button" onClick={executeSwap} disabled={swapBusy}>{swapBusy?'Confirming…':'Approve & swap'}</button></div>}
+              <small>Direct single-pool Uniswap v3 swaps on Base. ETH input is wrapped to WETH first. Token approvals are limited to the quoted amount. Review every wallet prompt.</small>
+              {swapError && <p className="wallet-error" role="alert">{swapError}</p>}
+              {swapTx && <p className="wallet-tx">Swap transaction: <a href={'https://basescan.org/tx/'+swapTx} target="_blank" rel="noreferrer">{swapTx.slice(0,12)}…{swapTx.slice(-8)} ↗</a></p>}
+            </div>}
             {walletError && <p className="wallet-error" role="alert">{walletError}</p>}{walletTx && <p className="wallet-tx">Transaction: <a href={'https://basescan.org/tx/'+walletTx} target="_blank" rel="noreferrer">{walletTx.slice(0,12)}…{walletTx.slice(-8)} ↗</a></p>}
           </>}
         </section>
