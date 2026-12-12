@@ -11,7 +11,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       appId="cmxj9mrsn010u0hjieoluay9k"
       config={{
         loginMethods: ["email", "wallet", "twitter"],
-        appearance: { theme: "dark", accentColor: "#ad82ff", walletChainType: "ethereum" },
+        appearance: { theme: "dark", accentColor: "#ff8a32", walletChainType: "ethereum" },
         defaultChain: base,
         supportedChains: [base],
         embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } }
