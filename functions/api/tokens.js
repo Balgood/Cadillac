@@ -1,23 +1,44 @@
+const BASE = 'https://www.clanker.world';
+
+async function requestJson(path) {
+  const response = await fetch(BASE + path, {
+    headers: {
+      'accept': 'application/json',
+      'user-agent': 'Cadillac-Base-Market/1.0'
+    },
+    cf: { cacheTtl: 15, cacheEverything: true }
+  });
+  if (!response.ok) throw new Error('Clanker API returned HTTP ' + response.status);
+  const data = await response.json();
+  return data;
+}
+
 export async function onRequest() {
-  const url = new URL('https://www.clanker.world/api/tokens/trending?chainId=8453');
-  try {
-    const upstream = await fetch(url.toString(), {
-      headers: { 'accept': 'application/json' },
-      cf: { cacheTtl: 20, cacheEverything: true }
-    });
-    if (!upstream.ok) {
-      return Response.json({ error: 'Clanker market data unavailable' }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
-    }
-    const body = await upstream.text();
-    return new Response(body, {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'public, max-age=20, s-maxage=20',
-        'Access-Control-Allow-Origin': '*'
+  const attempts = [
+    '/api/tokens/trending?chainId=8453',
+    '/api/tokens?chainId=8453&includeMarket=true&sortBy=deployed-at&limit=30'
+  ];
+  const errors = [];
+  for (const path of attempts) {
+    try {
+      const payload = await requestJson(path);
+      const rows = Array.isArray(payload) ? payload :
+        payload?.tokens || payload?.data?.tokens || payload?.data?.data?.tokens ||
+        payload?.data || payload?.results || payload?.items || [];
+      if (!Array.isArray(rows)) throw new Error('Unexpected response format');
+      if (!rows.length) {
+        errors.push(path + ': empty result');
+        continue;
       }
-    });
-  } catch {
-    return Response.json({ error: 'Unable to reach Clanker API' }, { status: 502 });
+      return Response.json({ tokens: rows, source: path.includes('/trending') ? 'Clanker Trending' : 'Clanker Token List', chainId: 8453 }, {
+        headers: { 'Cache-Control': 'public, max-age=15, s-maxage=15', 'Access-Control-Allow-Origin': '*' }
+      });
+    } catch (error) {
+      errors.push(path + ': ' + (error?.message || 'request failed'));
+    }
   }
+  return Response.json({
+    error: 'Clanker market data is temporarily unavailable.',
+    details: errors
+  }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
 }
