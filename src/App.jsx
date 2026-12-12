@@ -75,11 +75,14 @@ export default function App() {
         const response = await fetch('/api/tokens');
         if (!response.ok) throw new Error('Clanker API returned ' + response.status);
         const payload = await response.json();
-        const rows = Array.isArray(payload) ? payload : payload.tokens || payload.data?.tokens || payload.data || payload.results || [];
-        if (!Array.isArray(rows)) throw new Error('Unexpected token data format');
-        if (active) { setTokens(rows.map(normalizeToken)); setMarketError(rows.length ? '' : 'No Base tokens were returned.'); }
-      } catch {
-        if (active) setMarketError('Live market data is temporarily unavailable.');
+        const rows = Array.isArray(payload) ? payload : payload.tokens || payload.data?.tokens || payload.data?.data?.tokens || payload.results || payload.items || [];
+        if (!Array.isArray(rows)) throw new Error(payload.error || 'Unexpected token data format');
+        if (active) {
+          setTokens(rows.map(normalizeToken));
+          setMarketError(rows.length ? '' : (payload.error || 'Clanker returned no Base tokens.'));
+        }
+      } catch (error) {
+        if (active) setMarketError(error?.message || 'Live market data is temporarily unavailable.');
       } finally { if (active) setMarketLoading(false); }
     };
     load();
