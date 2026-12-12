@@ -86,3 +86,5 @@
 .market-load-more button{border:1px solid #4a3b5c;border-radius:7px;background:#15111c;color:#d7c7e8;padding:11px 18px;font-size:10px;font-weight:600;cursor:pointer}
 .market-load-more button:hover{border-color:#a77cf4;color:#fff}
 .market-load-more button:disabled{opacity:.55;cursor:wait}
+
+.token-stats-market{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.token-stats-market>div{min-width:0}.token-stats-market strong{font-size:10px;white-space:nowrap}.token-stats-market .align-right{text-align:right}@media(max-width:390px){.token-stats-market{gap:4px}.token-stats-market strong{font-size:9px}}
