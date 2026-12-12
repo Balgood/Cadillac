@@ -27,13 +27,13 @@ function money(value) {
   return '$' + (n < 0.0001 ? n.toFixed(8) : n < 1 ? n.toFixed(6) : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
 }
 function normalizeToken(t, i) {
-  const name = valueAt(t, ['name','token.name','tokenName','metadata.name']) || 'Unknown token';
-  const symbol = valueAt(t, ['symbol','token.symbol','tokenSymbol','metadata.symbol']) || name.slice(0, 5).toUpperCase();
-  const price = valueAt(t, ['priceUsd','price.usd','market.priceUsd','market.price','pool.priceUsd','marketData.priceUsd']);
-  const change = valueAt(t, ['priceChange24h','change24h','market.priceChange24h','market.change24h','marketData.priceChange24h']);
-  const volume = valueAt(t, ['volume24h','volume24hUsd','market.volume24h','market.volume24hUsd','marketData.volume24hUsd']);
-  const address = valueAt(t, ['tokenAddress','address','token.address']);
-  const date = valueAt(t, ['deployedAt','createdAt','timestamp','deploymentTimestamp']);
+  const name = valueAt(t, ['name','attributes.name','token.name','tokenName','metadata.name']) || 'Unknown token';
+  const symbol = valueAt(t, ['symbol','attributes.symbol','token.symbol','tokenSymbol','metadata.symbol']) || name.slice(0, 5).toUpperCase();
+  const price = valueAt(t, ['priceUsd','price_usd','price.usd','market.priceUsd','market.price','pool.priceUsd','pool.price_usd','pair.priceUsd','pair.price_usd','marketData.priceUsd','metadata.priceUsd']);
+  const change = valueAt(t, ['priceChange24h','price_change_24h','change24h','market.priceChange24h','market.change24h','pair.priceChange24h','pair.price_change_24h','pair.price_change_percentage.h24','marketData.priceChange24h']);
+  const volume = valueAt(t, ['volume24h','volume24hUsd','volume_24h','volume_usd.h24','market.volume24h','market.volume24hUsd','pair.volume24h','pair.volume_usd.h24','pair.volume_usd_24h','marketData.volume24hUsd']);
+  const address = valueAt(t, ['contract_address','contractAddress','token_address','tokenAddress','address','attributes.contract_address','attributes.address','token.address']);
+  const date = valueAt(t, ['created_at','deployedAt','createdAt','timestamp','deploymentTimestamp']);
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
   return { name, ticker:'$' + String(symbol).replace(/^\$/, ''), symbol:String(symbol).slice(0,1).toUpperCase(), price:money(price), change:change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%', volume:volume === null ? '—' : money(volume), date:parsedDate, address, tone:['mint','silver','peach','violet','purple','blue'][i % 6] };
 }
