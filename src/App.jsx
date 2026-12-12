@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { usePrivy, useWallets } from '@privy-io/react-auth';
 import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot } from 'lucide-react';
+import { Clanker } from 'clanker-sdk/v5';
+import { createPublicClient, createWalletClient, custom, http } from 'viem';
+import { base } from 'viem/chains';
 
 const features = [
   { icon: Compass, title: 'Browse tokens', body: 'Explore recent and trending Clanker tokens on Base in Discover.', action: 'Open Discover', target: 'market' },
@@ -51,6 +54,12 @@ export default function App() {
   const [tab, setTab] = useState('Trending');
   const [query, setQuery] = useState('');
   const [command, setCommand] = useState('');
+  const [deploymentDraft, setDeploymentDraft] = useState(null);
+  const [deploymentBusy, setDeploymentBusy] = useState(false);
+  const [deploymentStage, setDeploymentStage] = useState('');
+  const [deploymentError, setDeploymentError] = useState('');
+  const [deploymentTx, setDeploymentTx] = useState('');
+  const [deploymentAddress, setDeploymentAddress] = useState('');
   const [notice, setNotice] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [tokens, setTokens] = useState([]);
@@ -94,7 +103,91 @@ export default function App() {
   const filtered = useMemo(() => { const matches = tokens.filter(t => (t.name + ' ' + t.ticker + ' ' + (t.address || '')).toLowerCase().includes(query.toLowerCase())); return tab === 'Watchlist' ? matches.filter(t => watchlist.includes(t.address || t.ticker)) : matches; }, [tokens, query, tab, watchlist]);
   const toggleWatchlist = (token) => { const key = token.address || token.ticker; setWatchlist(current => current.includes(key) ? current.filter(item => item !== key) : [...current, key]); };
   const notify = (msg) => { setNotice(msg); window.setTimeout(() => setNotice(''), 2800); };
-  const submitCommand = (e) => { e.preventDefault(); if (!command.trim()) return; notify('Agent command interface is coming soon. No transaction was sent.'); };
+  const submitCommand = (e) => {
+    e.preventDefault();
+    const raw = command.trim();
+    if (!raw) return;
+    const named = raw.match(/(?:called|named)\\s+["']?([^"'(),]+?)["']?(?:\\s+(?:ticker|symbol)\\s+([A-Za-z0-9]{2,10}))?$/i);
+    const pair = raw.match(/(?:deploy|launch)\\s+(?:a\\s+)?(?:new\\s+)?token\\s+["']?([^"'(),]+?)["']?\\s+\\(([A-Za-z0-9]{2,10})\\)/i);
+    const name = (named?.[1] || pair?.[1] || '').trim();
+    const symbol = (named?.[2] || pair?.[2] || '').trim().toUpperCase();
+    setDeploymentDraft({
+      name: name || 'New Token',
+      symbol: symbol || (name ? name.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase() : 'TOKEN'),
+      description: '',
+      image: '',
+      socialUrl: '',
+      buyFee: '1',
+      sellFee: '1'
+    });
+    setDeploymentStage('draft');
+    setDeploymentError('');
+    setDeploymentTx('');
+    setDeploymentAddress('');
+  };
+  const updateDraft = (key, value) => setDeploymentDraft(current => ({ ...current, [key]: value }));
+  const makeDeploymentConfig = () => ({
+    name: deploymentDraft.name.trim(),
+    symbol: deploymentDraft.symbol.trim().toUpperCase(),
+    ...(deploymentDraft.image.trim() ? { image: deploymentDraft.image.trim() } : {}),
+    metadata: {
+      description: deploymentDraft.description.trim(),
+      socialMediaUrls: deploymentDraft.socialUrl.trim() ? [{ platform: 'x', url: deploymentDraft.socialUrl.trim() }] : [],
+      auditUrls: []
+    },
+    context: { interface: 'Cranked', platform: 'Cranked', messageId: 'Cranked agent launch', id: 'CRANKED-' + deploymentDraft.symbol.trim().toUpperCase() },
+    buyFee: Number(deploymentDraft.buyFee),
+    sellFee: Number(deploymentDraft.sellFee)
+  });
+  const getClankerClient = async () => {
+    if (!authenticated || !connectedWallet || !walletAddress) throw new Error('Connect a Privy wallet before deploying.');
+    await connectedWallet.switchChain(8453);
+    const provider = await connectedWallet.getEthereumProvider();
+    const publicClient = createPublicClient({ chain: base, transport: http('https://mainnet.base.org') });
+    const wallet = createWalletClient({ account: walletAddress, chain: base, transport: custom(provider) });
+    return new Clanker({ wallet, publicClient });
+  };
+  const simulateDeployment = async () => {
+    setDeploymentBusy(true);
+    setDeploymentError('');
+    setDeploymentStage('simulating');
+    try {
+      if (!deploymentDraft?.name.trim() || !/^[A-Za-z0-9]{2,10}$/.test(deploymentDraft.symbol.trim())) throw new Error('Enter a token name and a symbol of 2–10 letters or numbers.');
+      if (!Number.isFinite(Number(deploymentDraft.buyFee)) || Number(deploymentDraft.buyFee) < 1 || Number(deploymentDraft.buyFee) > 10 || !Number.isFinite(Number(deploymentDraft.sellFee)) || Number(deploymentDraft.sellFee) < 1 || Number(deploymentDraft.sellFee) > 10) throw new Error('Buy and sell tax must each be between 1% and 10%.');
+      const clanker = await getClankerClient();
+      const result = await clanker.deploySimulate(makeDeploymentConfig(), { account: walletAddress });
+      if (result?.error) throw result.error;
+      setDeploymentStage('ready');
+      notify('Simulation successful. Review the details, then confirm deployment.');
+    } catch (error) {
+      setDeploymentStage('draft');
+      setDeploymentError(error?.shortMessage || error?.message || 'Simulation failed.');
+    } finally { setDeploymentBusy(false); }
+  };
+  const deployToken = async () => {
+    if (deploymentStage !== 'ready') return;
+    setDeploymentBusy(true);
+    setDeploymentError('');
+    setDeploymentStage('sending');
+    try {
+      const clanker = await getClankerClient();
+      const { txHash, waitForTransaction, error } = await clanker.deploy(makeDeploymentConfig());
+      if (error) {
+        if (error?.data?.rawName === 'SEND_UNCERTAIN') throw new Error('Wallet/RPC could not confirm submission. Check your wallet activity before trying again. ' + (error.message || ''));
+        throw error;
+      }
+      if (txHash) setDeploymentTx(txHash);
+      setDeploymentStage('confirming');
+      const result = await waitForTransaction();
+      if (result?.error) throw result.error;
+      setDeploymentAddress(result.address || '');
+      setDeploymentStage('complete');
+      notify('Token deployed successfully on Base.');
+    } catch (error) {
+      setDeploymentStage('failed');
+      setDeploymentError(error?.shortMessage || error?.message || 'Deployment failed. Check wallet activity before retrying.');
+    } finally { setDeploymentBusy(false); }
+  };
   const analyzeAddress = async (e) => {
     e.preventDefault();
     setAnalysis(null); setAnalysisError('');
@@ -119,7 +212,7 @@ export default function App() {
     </header>
     <section className="hero section-wrap" id="home">
       <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot"/> YOUR ON-CHAIN AGENT WALLET ON BASE</div><h1>Type it.<br/><em>Your agent does it.</em></h1><p className="hero-lede">Your on-chain agent wallet on Base. Deploy, swap, and manage tokens with simple commands.</p><p className="hero-note">Command-powered actions are coming soon.</p><div className="hero-actions"><button className="primary-button" onClick={() => scrollTo('launch')}>Launch App <ArrowUpRight size={15}/></button><button className="secondary-button" onClick={() => scrollTo('market')}>Discover <ArrowRight size={14}/></button><button className="secondary-button" onClick={() => scrollTo('analyze')}>Analyze <ArrowRight size={14}/></button></div><div className="hero-meta"><span className="base-orb"><CircleDot size={12}/></span> BUILT ON BASE <i/> OPEN TO EVERYONE</div></div>
-      <div className="agent-wrap" id="launch"><div className="agent-window"><div className="window-bar"><div className="window-dots"><i/><i/><i/></div><span>CRANKED / COMMAND CENTER</span><Command size={13}/></div><div className="agent-greeting"><div className="agent-avatar">c.</div><div><strong>{authenticated ? 'Wallet connected' : 'Hey, I’m Cranked.'}</strong><small>{authenticated ? shortAddress : 'Your on-chain agent wallet'}</small></div><span className="network-pill">ON BASE</span></div><div className="command-panel"><small>{authenticated ? 'YOUR BASE WALLET IS CONNECTED' : 'A LITTLE GLIMPSE OF WHAT’S NEXT'}</small><strong>{authenticated ? 'Your wallet is ready.' : 'What do you want to do today?'}</strong><div className="suggestions"><button onClick={() => setCommand('Deploy a token on Clanker')}>Deploy a token on Clanker</button><button onClick={() => setCommand('Swap on Base')}>Swap on Base</button></div></div><form className="command-input" onSubmit={submitCommand}><input value={command} onChange={e => setCommand(e.target.value)} placeholder="Try a command..." aria-label="Agent command"/><button aria-label="Submit command"><ArrowUpRight size={15}/></button></form><div className="agent-foot"><span>{authenticated ? 'Wallet authentication active · Base' : 'Command features coming soon'}</span><Sparkles size={14}/></div><div className="window-network"><span/> BASE NETWORK</div></div><div className="agent-caption"><ShieldCheck size={14}/> Less noise. More onchain.</div></div>
+      <div className="agent-wrap" id="launch"><div className="agent-window"><div className="window-bar"><div className="window-dots"><i/><i/><i/></div><span>CRANKED / COMMAND CENTER</span><Command size={13}/></div><div className="agent-greeting"><div className="agent-avatar">c.</div><div><strong>{authenticated ? 'Wallet connected' : 'Hey, I’m Cranked.'}</strong><small>{authenticated ? shortAddress : 'Your on-chain agent wallet'}</small></div><span className="network-pill">ON BASE</span></div><div className="command-panel"><small>{authenticated ? 'PRIVY WALLET CONNECTED · BASE' : 'CRANKED TOKEN LAUNCH AGENT'}</small><strong>{authenticated ? 'What should we build today?' : 'Describe the token you want to launch.'}</strong><div className="suggestions"><button type="button" onClick={() => setCommand('Deploy a token called Moon Pepe ticker MPEPE')}>Create a token</button><button type="button" onClick={() => setCommand('Deploy a token on Clanker')}>Deploy on Clanker</button></div></div><form className="command-input" onSubmit={submitCommand}><input value={command} onChange={e => setCommand(e.target.value)} placeholder="e.g. Deploy a token called Moon Pepe ticker MPEPE" aria-label="Agent command"/><button aria-label="Prepare token"><ArrowUpRight size={15}/></button></form>{deploymentDraft && <div className="agent-builder"><div className="builder-heading"><strong>Token launch setup</strong><span>CLANKER V5 · BASE</span></div><label>Token name<input value={deploymentDraft.name} onChange={e => updateDraft('name',e.target.value)} maxLength={32}/></label><label>Token symbol<input value={deploymentDraft.symbol} onChange={e => updateDraft('symbol',e.target.value.toUpperCase())} maxLength={10}/></label><label>Description<textarea value={deploymentDraft.description} onChange={e => updateDraft('description',e.target.value)} rows={2} maxLength={500} placeholder="What is this token about?"/></label><label>Token image URL <span className="optional-label">OPTIONAL · IPFS OR HTTPS</span><input value={deploymentDraft.image} onChange={e => updateDraft('image',e.target.value)} placeholder="https://… or ipfs://…"/></label><label>X profile URL <span className="optional-label">OPTIONAL</span><input value={deploymentDraft.socialUrl} onChange={e => updateDraft('socialUrl',e.target.value)} placeholder="https://x.com/…"/></label><div className="builder-fees"><label>Buy tax %<input type="number" min="1" max="10" step="0.1" value={deploymentDraft.buyFee} onChange={e => updateDraft('buyFee',e.target.value)}/></label><label>Sell tax %<input type="number" min="1" max="10" step="0.1" value={deploymentDraft.sellFee} onChange={e => updateDraft('sellFee',e.target.value)}/></label></div>{deploymentError && <p className="builder-error" role="alert">{deploymentError}</p>}{deploymentAddress ? <div className="builder-success"><strong>Token deployed</strong><span>{deploymentAddress}</span><a href={'https://basescan.org/token/'+deploymentAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a></div> : <><div className="builder-actions">{deploymentStage !== 'ready' && <button type="button" disabled={deploymentBusy} onClick={simulateDeployment}>{deploymentBusy ? 'Checking…' : 'Simulate launch'}</button>}{deploymentStage === 'ready' && <button type="button" disabled={deploymentBusy} onClick={deployToken}>{deploymentBusy ? 'Sending…' : 'Confirm & deploy'}</button>}<button type="button" className="builder-cancel" disabled={deploymentBusy} onClick={() => {setDeploymentDraft(null);setDeploymentStage('');setDeploymentError('');}}>Cancel</button></div>{deploymentStage === 'sending' || deploymentStage === 'confirming' ? <p className="builder-status">{deploymentStage === 'sending' ? 'Waiting for wallet approval…' : 'Transaction submitted. Waiting for Base confirmation…'} {deploymentTx && <a href={'https://basescan.org/tx/'+deploymentTx} target="_blank" rel="noreferrer">View transaction</a>}</p> : deploymentStage === 'ready' ? <p className="builder-status">Simulation passed. Confirming will request a transaction signature from your wallet.</p> : <p className="builder-status">No transaction is sent until you simulate and confirm.</p>}</>}</div>}<div className="agent-foot"><span>{authenticated ? 'Your wallet signs every deployment · Base' : 'Connect a wallet to simulate and deploy'}</span><Sparkles size={14}/></div><div className="window-network"><span/> BASE NETWORK</div></div><div className="agent-caption"><ShieldCheck size={14}/> Less noise. More onchain.</div></div>
     </section>
     <section className="tools-section section-wrap" id="tools"><div className="section-heading"><div><div className="eyebrow cyan">AVAILABLE NOW</div><h2>What you can do today.</h2><p>Explore the tools available now. No wallet is needed to browse or analyze.</p></div></div><div className="feature-grid">{features.map(({icon:Icon,title,body,action,target}) => <article className="feature-card" key={title}><div className="feature-icon"><Icon size={18}/></div><h3>{title}</h3><p>{body}</p><button onClick={() => target === 'launch' ? scrollTo('launch') : scrollTo(target)}>{action} <ArrowRight size={14}/></button></article>)}</div></section>
     <section className="market-section section-wrap" id="market"><div className="market-head"><div><div className="eyebrow cyan">THE ONCHAIN PULSE</div><h2>Hot on Clanker <ArrowUpRight size={22}/></h2><p>A live look at what’s trending on Base.</p></div><div className="market-controls"><div className="market-tabs">{['Trending','New','Watchlist'].map(t => <button key={t} className={tab===t?'active':''} onClick={() => {setTab(t); if(t==='Watchlist') setShowAll(true);}}>{t}</button>)}</div><button className="view-all" onClick={() => setShowAll(!showAll)}>{showAll?'Show less':'View all tokens'} <ArrowRight size={14}/></button></div></div><div className="market-search"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search tokens..." aria-label="Search tokens"/></div><div className="market-status">{marketLoading ? 'FETCHING LIVE BASE TOKENS…' : marketError ? marketError : 'LIVE DATA · CLANKER · BASE · REFRESHES EVERY 60 SECONDS'}</div><div className="token-grid">{(showAll ? filtered : filtered.slice(0,6)).map((token,i) => <article className="token-card" key={token.address || token.ticker+i} role="button" tabIndex={0} onClick={() => setSelectedToken(token)} onKeyDown={e => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedToken(token); } }}><div className="token-top"><div className="token-identity"><div className={'token-avatar '+token.tone}>{token.image ? <img src={token.image} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = 'none'; }} /> : token.symbol}</div><div><strong>{token.name}</strong><small>{token.ticker}</small></div></div><div className="token-card-actions"><button className={watchlist.includes(token.address || token.ticker) ? 'watch-button saved' : 'watch-button'} aria-label={watchlist.includes(token.address || token.ticker) ? 'Remove from watchlist' : 'Add to watchlist'} title={watchlist.includes(token.address || token.ticker) ? 'Remove from watchlist' : 'Add to watchlist'} onClick={e => { e.stopPropagation(); toggleWatchlist(token); }}><Sparkles size={13}/></button><span className="hot-pill"><Zap size={10}/> HOT</span></div></div><div className="token-stats"><div><small>Price</small><strong>{token.price}</strong></div><div className="align-right"><small>24h change</small><strong className={token.change.startsWith('+')?'positive':'negative'}>{token.change}</strong></div></div><div className="token-bottom"><span>Vol. {token.volume}</span><span>{token.date}</span></div></article>)}</div>{!marketLoading && !marketError && filtered.length === 0 && <div className="market-disclaimer">{tab === 'Watchlist' ? 'Your watchlist is empty. Save tokens with the star control on any token card.' : 'No tokens match your search.'}</div>}<div className="market-disclaimer">TOKEN DATA PROVIDED BY CLANKER · BASE NETWORK · NOT AN INVESTMENT RECOMMENDATION</div></section>
