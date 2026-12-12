@@ -84,11 +84,17 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const load = async () => {
+      setNextCursor(null);
+      if (query.trim().length === 1) {
+        setTokens([]);
+        setMarketError('Type at least 2 characters to search Clanker tokens.');
+        setMarketLoading(false);
+        return;
+      }
       setMarketLoading(true);
       setMarketError('');
-      setNextCursor(null);
       try {
-        const params = new URLSearchParams({ chainId: '8453', limit: '30' });
+        const params = new URLSearchParams({ chainId: '8453', limit: '20' });
         if (query.trim()) params.set('q', query.trim());
         const response = await fetch('/api/tokens?' + params.toString());
         if (!response.ok) throw new Error('Clanker API returned ' + response.status);
@@ -112,7 +118,7 @@ export default function App() {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
     try {
-      const params = new URLSearchParams({ chainId: '8453', limit: '30', cursor: nextCursor });
+      const params = new URLSearchParams({ chainId: '8453', limit: '20', cursor: nextCursor });
       if (query.trim()) params.set('q', query.trim());
       const response = await fetch('/api/tokens?' + params.toString());
       if (!response.ok) throw new Error('Clanker API returned ' + response.status);
