@@ -108,7 +108,7 @@ export default function App() {
     const raw = command.trim();
     if (!raw) return;
     const named = raw.match(/(?:called|named)\s+["']?([^"'(),]+?)["']?(?:\s+(?:ticker|symbol)\s+([A-Za-z0-9]{2,10}))?$/i);
-    const pair = raw.match(/(?:deploy|launch)\s+(?:a\s+)?(?:new\s+)?token\s+["']?([^"'(),]+?)["']?\s+\\(([A-Za-z0-9]{2,10})\\)/i);
+    const pair = raw.match(/(?:deploy|launch)\s+(?:a\s+)?(?:new\s+)?token\s+["']?([^"'(),]+?)["']?\s+\(([A-Za-z0-9]{2,10})\)/i);
     const name = (named?.[1] || pair?.[1] || '').trim();
     const symbol = (named?.[2] || pair?.[2] || '').trim().toUpperCase();
     setDeploymentDraft({
