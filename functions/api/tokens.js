@@ -2,12 +2,12 @@ const BASE = 'https://www.clanker.world';
 
 async function requestJson(path) {
   const response = await fetch(BASE + path, {
-    headers: { accept: 'application/json', 'user-agent': 'Cadillac-Base-Market/1.2' },
+    headers: { accept: 'application/json', 'user-agent': 'Cadillac-Base-Market/1.3' },
     cf: { cacheTtl: 15, cacheEverything: true }
   });
   const body = await response.text();
   if (!response.ok) {
-    const hint = body.slice(0, 180).replace(/\\s+/g, ' ');
+    const hint = body.slice(0, 180).replace(/\s+/g, ' ');
     throw new Error('HTTP ' + response.status + (hint ? ': ' + hint : ''));
   }
   try { return JSON.parse(body); }
@@ -16,61 +16,74 @@ async function requestJson(path) {
 
 function isTokenRecord(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
-  const token = item.token && typeof item.token === 'object' ? item.token : {};
-  const pool = item.pool && typeof item.pool === 'object' ? item.pool : {};
-  const address = item.tokenAddress || item.address || token.address || token.tokenAddress || item.contractAddress;
-  const identity = item.name || item.symbol || token.name || token.symbol;
-  const poolAddress = item.poolAddress || pool.address || pool.poolAddress;
-  return Boolean(address || (identity && poolAddress));
+  const attrs = item.attributes && typeof item.attributes === 'object' ? item.attributes : {};
+  const address = item.contract_address || item.contractAddress || item.token_address ||
+    item.tokenAddress || item.address || attrs.contract_address || attrs.address;
+  const name = item.name || attrs.name;
+  const symbol = item.symbol || attrs.symbol;
+  return Boolean(address && (name || symbol));
 }
 
-function findTokenRows(value, depth = 0, seen = new Set()) {
-  if (!value || typeof value !== 'object' || depth > 7 || seen.has(value)) return null;
-  seen.add(value);
-  if (Array.isArray(value)) {
-    const rows = value.filter(isTokenRecord);
-    return rows.length && rows.length >= Math.ceil(value.length * 0.5) ? rows : null;
+function extractTokenRows(payload) {
+  // Clanker's token-list endpoint returns JSON:API-style data records.
+  if (Array.isArray(payload?.data)) {
+    const rows = payload.data.filter(isTokenRecord);
+    if (rows.length) return rows;
   }
-  // Prefer named token collections before walking arbitrary nested objects.
-  for (const key of ['tokens', 'results', 'items', 'data']) {
-    if (value[key] && typeof value[key] === 'object') {
-      const rows = findTokenRows(value[key], depth + 1, seen);
-      if (rows) return rows;
+  // Trending uses JSON:API relationship records and an address-keyed token map.
+  if (Array.isArray(payload?.trending)) {
+    const tokenMap = payload.tokens && typeof payload.tokens === 'object' ? payload.tokens : {};
+    const rows = payload.trending.map((entry) => {
+      const attrs = entry?.attributes || {};
+      const rel = entry?.relationships?.token?.data || entry?.relationships?.clanker?.data;
+      const relatedId = rel?.id || entry?.id;
+      const mapped = relatedId ? (tokenMap[relatedId] || tokenMap[String(relatedId).toLowerCase()]) : null;
+      return mapped ? { ...mapped, ...attrs } : { ...attrs, id: entry?.id };
+    }).filter(isTokenRecord);
+    if (rows.length) return rows;
+  }
+  // Compatibility with older/alternate Clanker response envelopes.
+  for (const candidate of [payload?.tokens, payload?.results, payload?.items, payload?.data?.tokens]) {
+    if (Array.isArray(candidate)) {
+      const rows = candidate.filter(isTokenRecord);
+      if (rows.length) return rows;
     }
   }
-  for (const child of Object.values(value)) {
-    if (child && typeof child === 'object') {
-      const rows = findTokenRows(child, depth + 1, seen);
-      if (rows) return rows;
-    }
-  }
-  return null;
+  return [];
 }
 
 function shapeOf(value) {
   if (Array.isArray(value)) return { type: 'array', length: value.length, firstItemKeys: value[0] && typeof value[0] === 'object' ? Object.keys(value[0]).slice(0, 20) : [] };
   if (!value || typeof value !== 'object') return { type: typeof value };
-  return { type: 'object', keys: Object.keys(value).slice(0, 30), nested: Object.fromEntries(Object.entries(value).filter(([,v]) => v && typeof v === 'object').slice(0, 8).map(([k,v]) => [k, Array.isArray(v) ? { type: 'array', length: v.length, firstItemKeys: v[0] && typeof v[0] === 'object' ? Object.keys(v[0]).slice(0, 16) : [] } : { type: 'object', keys: Object.keys(v).slice(0, 16) }])) };
+  return {
+    type: 'object',
+    keys: Object.keys(value).slice(0, 30),
+    dataFirstItemKeys: Array.isArray(value.data) && value.data[0] ? Object.keys(value.data[0]).slice(0, 24) : [],
+    trendingFirstItemKeys: Array.isArray(value.trending) && value.trending[0] ? Object.keys(value.trending[0]).slice(0, 20) : [],
+    tokenMapKeys: value.tokens && !Array.isArray(value.tokens) && typeof value.tokens === 'object' ? Object.keys(value.tokens).slice(0, 8) : []
+  };
 }
 
 export async function onRequest() {
   const attempts = [
-    '/api/tokens/trending?chainId=8453',
-    '/api/tokens?chainId=8453'
+    { path: '/api/tokens?chainId=8453', source: 'Clanker Token List' },
+    { path: '/api/tokens/trending?chainId=8453', source: 'Clanker Trending' }
   ];
   const errors = [];
-  for (const path of attempts) {
+  for (const attempt of attempts) {
     try {
-      const payload = await requestJson(path);
-      const rows = findTokenRows(payload);
-      if (!rows?.length) {
-        errors.push({ endpoint: path, reason: 'No token records found; ignored non-token arrays.', responseShape: shapeOf(payload) });
+      const payload = await requestJson(attempt.path);
+      const rows = extractTokenRows(payload);
+      if (!rows.length) {
+        errors.push({ endpoint: attempt.path, reason: 'No token records found in the documented response collections.', responseShape: shapeOf(payload) });
         continue;
       }
       return Response.json({
         tokens: rows,
-        source: path.includes('/trending') ? 'Clanker Trending' : 'Clanker Token List',
-        chainId: 8453
+        source: attempt.source,
+        chainId: 8453,
+        total: payload.total ?? rows.length,
+        cursor: payload.cursor ?? null
       }, {
         headers: {
           'Cache-Control': 'public, max-age=15, s-maxage=15',
@@ -78,7 +91,7 @@ export async function onRequest() {
         }
       });
     } catch (error) {
-      errors.push({ endpoint: path, reason: error?.message || 'request failed' });
+      errors.push({ endpoint: attempt.path, reason: error?.message || 'request failed' });
     }
   }
   return Response.json({
