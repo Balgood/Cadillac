@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { usePrivy, useWallets } from '@privy-io/react-auth';
 import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot } from 'lucide-react';
 import { Clanker } from 'clanker-sdk/v5';
-import { createPublicClient, createWalletClient, custom, http } from 'viem';
+import { createPublicClient, createWalletClient, custom, http, formatEther, parseEther, formatUnits, parseUnits, encodeFunctionData, erc20Abi } from 'viem';
 import { base } from 'viem/chains';
 
 const features = [
@@ -100,6 +100,17 @@ export default function App() {
   const [selectedToken, setSelectedToken] = useState(null);
   const [watchlist, setWatchlist] = useState([]);
   const [watchlistReady, setWatchlistReady] = useState(false);
+  const [walletTab, setWalletTab] = useState('portfolio');
+  const [nativeBalance, setNativeBalance] = useState('0');
+  const [walletBusy, setWalletBusy] = useState(false);
+  const [walletError, setWalletError] = useState('');
+  const [walletTx, setWalletTx] = useState('');
+  const [sendAsset, setSendAsset] = useState('ETH');
+  const [sendTo, setSendTo] = useState('');
+  const [sendAmount, setSendAmount] = useState('');
+  const [tokenContractInput, setTokenContractInput] = useState('');
+  const [customToken, setCustomToken] = useState(null);
+  const [customTokenBalance, setCustomTokenBalance] = useState('0');
   useEffect(() => {
     try { const saved = JSON.parse(window.localStorage.getItem('cadillac-watchlist') || '[]'); if (Array.isArray(saved)) setWatchlist(saved); } catch { setWatchlist([]); }
     setWatchlistReady(true);
@@ -261,6 +272,69 @@ export default function App() {
     finally { setAnalysisLoading(false); }
   };
 
+  const basePublicClient = createPublicClient({ chain: base, transport: http('https://mainnet.base.org') });
+  const loadWalletPortfolio = async () => {
+    if (!walletAddress) return;
+    setWalletError('');
+    try {
+      const balance = await basePublicClient.getBalance({ address: walletAddress });
+      setNativeBalance(formatEther(balance));
+      if (customToken?.address) {
+        const [raw, decimals] = await Promise.all([
+          basePublicClient.readContract({ address: customToken.address, abi: erc20Abi, functionName: 'balanceOf', args: [walletAddress] }),
+          basePublicClient.readContract({ address: customToken.address, abi: erc20Abi, functionName: 'decimals' })
+        ]);
+        setCustomTokenBalance(formatUnits(raw, decimals));
+      }
+    } catch (error) { setWalletError(error?.shortMessage || error?.message || 'Unable to load wallet balances.'); }
+  };
+  useEffect(() => { if (authenticated && walletAddress) loadWalletPortfolio(); }, [authenticated, walletAddress, customToken?.address]);
+  const walletClientForAction = async () => {
+    if (!authenticated || !connectedWallet || !walletAddress) throw new Error('Connect your Privy wallet first.');
+    await connectedWallet.switchChain(8453);
+    const provider = await connectedWallet.getEthereumProvider();
+    return createWalletClient({ account: walletAddress, chain: base, transport: custom(provider) });
+  };
+  const addPortfolioToken = async () => {
+    setWalletError('');
+    if (!/^0x[a-fA-F0-9]{40}$/.test(tokenContractInput.trim())) { setWalletError('Enter a valid ERC-20 contract address.'); return; }
+    setWalletBusy(true);
+    try {
+      const address = tokenContractInput.trim();
+      const [symbol, decimals] = await Promise.all([
+        basePublicClient.readContract({ address, abi: erc20Abi, functionName: 'symbol' }),
+        basePublicClient.readContract({ address, abi: erc20Abi, functionName: 'decimals' })
+      ]);
+      setCustomToken({ address, symbol, decimals: Number(decimals) });
+      setTokenContractInput('');
+    } catch (error) { setWalletError(error?.shortMessage || error?.message || 'Could not read this ERC-20 token.'); }
+    finally { setWalletBusy(false); }
+  };
+  const sendWalletAsset = async (event) => {
+    event.preventDefault();
+    setWalletError(''); setWalletTx('');
+    if (!/^0x[a-fA-F0-9]{40}$/.test(sendTo.trim())) { setWalletError('Enter a valid destination address.'); return; }
+    if (!sendAmount || !Number.isFinite(Number(sendAmount)) || Number(sendAmount) <= 0) { setWalletError('Enter an amount greater than zero.'); return; }
+    if (!window.confirm('Review the destination and amount carefully. Continue to your wallet for transaction approval?')) return;
+    setWalletBusy(true);
+    try {
+      const walletClient = await walletClientForAction();
+      let hash;
+      if (sendAsset === 'ETH') {
+        hash = await walletClient.sendTransaction({ account: walletAddress, to: sendTo.trim(), value: parseEther(sendAmount) });
+      } else {
+        if (!customToken) throw new Error('Add an ERC-20 token contract first.');
+        const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [sendTo.trim(), parseUnits(sendAmount, customToken.decimals)] });
+        hash = await walletClient.sendTransaction({ account: walletAddress, to: customToken.address, data });
+      }
+      setWalletTx(hash);
+      await basePublicClient.waitForTransactionReceipt({ hash });
+      await loadWalletPortfolio();
+      notify('Transfer confirmed on Base.');
+      setSendAmount('');
+    } catch (error) { setWalletError(error?.shortMessage || error?.message || 'Transfer failed. Check your wallet activity before retrying.'); }
+    finally { setWalletBusy(false); }
+  };
   const isCommandPage = (window.location.pathname === '/command' || window.location.pathname === '/command/');
   if (isCommandPage) return <main className="site-shell command-page">
     <header className="nav">
@@ -270,7 +344,21 @@ export default function App() {
     </header>
     <section className="command-page-main">
       <div className="command-page-intro"><a href="/" className="command-back">← Back to Cranked</a><div className="eyebrow"><span className="eyebrow-dot"/> CRANKED AGENT / BASE MAINNET</div><h1>Command<br/><em>Center.</em></h1><p>Describe what you want to launch. Cranked prepares the token configuration, simulates the transaction, and asks for your wallet approval before deployment.</p><div className="command-trust"><ShieldCheck size={14}/> Your wallet signs every on-chain transaction.</div></div>
-      <div className="command-workspace"><div className="agent-window"><div className="window-bar"><div className="window-dots"><i/><i/><i/></div><span>CRANKED / COMMAND CENTER</span><Command size={13}/></div><div className="agent-greeting"><div className="agent-avatar">c.</div><div><strong>{authenticated ? 'Wallet connected' : 'Hey, I’m Cranked.'}</strong><small>{authenticated ? shortAddress : 'Your on-chain agent wallet'}</small></div><span className="network-pill">ON BASE</span></div><div className="command-panel"><small>{authenticated ? 'PRIVY WALLET CONNECTED · BASE' : 'CLANKER V5 TOKEN LAUNCH AGENT'}</small><strong>{authenticated ? 'What should we build today?' : 'Describe the token you want to launch.'}</strong><div className="suggestions"><button type="button" onClick={() => setCommand('Deploy a token called Moon Pepe ticker MPEPE')}>Create a token</button><button type="button" onClick={() => setCommand('Deploy a token on Clanker')}>Deploy on Clanker</button></div></div><form className="command-input" onSubmit={submitCommand}><input value={command} onChange={e => setCommand(e.target.value)} placeholder="e.g. Deploy a token called Moon Pepe ticker MPEPE" aria-label="Agent command"/><button aria-label="Prepare token"><ArrowUpRight size={15}/></button></form>{deploymentDraft && <div className="agent-builder"><div className="builder-heading"><strong>Token launch setup</strong><span>CLANKER V5 · BASE</span></div><label>Token name<input value={deploymentDraft.name} onChange={e => updateDraft('name',e.target.value)} maxLength={32}/></label><label>Token symbol<input value={deploymentDraft.symbol} onChange={e => updateDraft('symbol',e.target.value.toUpperCase())} maxLength={10}/></label><label>Description<textarea value={deploymentDraft.description} onChange={e => updateDraft('description',e.target.value)} rows={2} maxLength={500} placeholder="What is this token about?"/></label><label>Token image URL <span className="optional-label">OPTIONAL · IPFS OR HTTPS</span><input value={deploymentDraft.image} onChange={e => updateDraft('image',e.target.value)} placeholder="https://… or ipfs://…"/></label><label>X profile URL <span className="optional-label">OPTIONAL</span><input value={deploymentDraft.socialUrl} onChange={e => updateDraft('socialUrl',e.target.value)} placeholder="https://x.com/…"/></label><div className="builder-fees"><label>Buy tax %<input type="number" min="1" max="10" step="0.1" value={deploymentDraft.buyFee} onChange={e => updateDraft('buyFee',e.target.value)}/></label><label>Sell tax %<input type="number" min="1" max="10" step="0.1" value={deploymentDraft.sellFee} onChange={e => updateDraft('sellFee',e.target.value)}/></label></div>{deploymentError && <p className="builder-error" role="alert">{deploymentError}</p>}{deploymentAddress ? <div className="builder-success"><strong>Token deployed</strong><span>{deploymentAddress}</span><a href={'https://basescan.org/token/'+deploymentAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a>{deploymentTx && <a href={'https://basescan.org/tx/'+deploymentTx} target="_blank" rel="noreferrer">View deployment transaction ↗</a>}</div> : deploymentStage === 'uncertain' ? <div className="builder-success builder-uncertain"><strong>Transaction status needs checking</strong><span>{deploymentTx || 'Wallet/RPC submission could not be confirmed.'}</span>{deploymentTx && <a href={'https://basescan.org/tx/'+deploymentTx} target="_blank" rel="noreferrer">Check transaction on BaseScan ↗</a>}<p>Do not submit another launch until you confirm whether this transaction succeeded.</p></div> : <><div className="builder-actions">{deploymentStage !== 'ready' && <button type="button" disabled={deploymentBusy} onClick={simulateDeployment}>{deploymentBusy ? 'Checking…' : 'Simulate launch'}</button>}{deploymentStage === 'ready' && <button type="button" disabled={deploymentBusy} onClick={deployToken}>{deploymentBusy ? 'Sending…' : 'Confirm & deploy'}</button>}<button type="button" className="builder-cancel" disabled={deploymentBusy} onClick={() => {setDeploymentDraft(null);setDeploymentStage('');setDeploymentError('');}}>Cancel</button></div>{deploymentStage === 'sending' || deploymentStage === 'confirming' ? <p className="builder-status">{deploymentStage === 'sending' ? 'Waiting for wallet approval…' : 'Transaction submitted. Waiting for Base confirmation…'} {deploymentTx && <a href={'https://basescan.org/tx/'+deploymentTx} target="_blank" rel="noreferrer">View transaction</a>}</p> : deploymentStage === 'ready' ? <p className="builder-status">Simulation passed. Confirming will request a transaction signature from your wallet.</p> : <p className="builder-status">No transaction is sent until you simulate and confirm.</p>}</>}</div>}<div className="agent-foot"><span>{authenticated ? 'Your wallet signs every deployment · Base' : 'Connect a wallet to simulate and deploy'}</span><Sparkles size={14}/></div><div className="window-network"><span/> BASE NETWORK</div></div><div className="command-page-note"><span className="live-dot"/> PRIVATE KEY NEVER LEAVES YOUR WALLET</div></div>
+      <div className="command-workspace">
+        <section className="wallet-dashboard">
+          <div className="wallet-dash-head"><div><span className="eyebrow">PRIVY EMBEDDED WALLET</span><h2>Wallet <em>portfolio.</em></h2></div><button type="button" className="wallet-refresh" disabled={!authenticated || walletBusy} onClick={loadWalletPortfolio}>↻ Refresh</button></div>
+          {!authenticated ? <div className="wallet-connect-prompt"><p>Connect your Privy wallet to view balances, receive assets and send tokens on Base.</p><button type="button" className="launch-button" onClick={login}>Connect wallet <ArrowUpRight size={14}/></button></div> : <>
+            <div className="wallet-address-card"><small>YOUR BASE ADDRESS</small><strong>{walletAddress}</strong><div><button type="button" onClick={() => {navigator.clipboard?.writeText(walletAddress);notify('Wallet address copied.');}}>Copy address</button><a href={'https://basescan.org/address/'+walletAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a></div></div>
+            <div className="wallet-balance-grid"><div><small>BASE ETH BALANCE</small><strong>{Number(nativeBalance).toFixed(6)} ETH</strong><span>Native asset · Base</span></div>{customToken && <div><small>{customToken.symbol} BALANCE</small><strong>{Number(customTokenBalance).toLocaleString('en-US',{maximumFractionDigits:6})} {customToken.symbol}</strong><span>ERC-20 · Base</span></div>}</div>
+            <div className="wallet-tabs"><button className={walletTab==='portfolio'?'active':''} onClick={()=>setWalletTab('portfolio')}>Portfolio</button><button className={walletTab==='receive'?'active':''} onClick={()=>setWalletTab('receive')}>Receive</button><button className={walletTab==='send'?'active':''} onClick={()=>setWalletTab('send')}>Send</button><button className={walletTab==='swap'?'active':''} onClick={()=>setWalletTab('swap')}>Swap</button></div>
+            {walletTab==='portfolio' && <div className="wallet-tab-panel"><div className="wallet-asset-row"><span className="wallet-coin">Ξ</span><div><strong>Ethereum</strong><small>ETH · Base</small></div><b>{Number(nativeBalance).toFixed(6)} ETH</b></div>{customToken && <div className="wallet-asset-row"><span className="wallet-coin token-coin">{customToken.symbol.slice(0,2)}</span><div><strong>{customToken.symbol}</strong><small>{customToken.address.slice(0,8)}…{customToken.address.slice(-6)}</small></div><b>{Number(customTokenBalance).toLocaleString('en-US',{maximumFractionDigits:6})}</b></div>}<div className="wallet-add-token"><input value={tokenContractInput} onChange={e=>setTokenContractInput(e.target.value)} placeholder="Add ERC-20 contract address"/><button type="button" onClick={addPortfolioToken} disabled={walletBusy}>Add token</button></div><small className="wallet-footnote">ETH balance is read directly from Base. Add an ERC-20 contract to inspect its balance. Token prices and total USD valuation are not yet available in this wallet view.</small></div>}
+            {walletTab==='receive' && <div className="wallet-tab-panel wallet-receive"><img alt="Wallet address QR code" src={'https://api.qrserver.com/v1/create-qr-code/?size=168x168&data='+encodeURIComponent(walletAddress)}/><div><strong>Receive on Base</strong><p>Send only Base-compatible assets to this address. Sending assets on another network may result in permanent loss.</p><button type="button" onClick={()=>{navigator.clipboard?.writeText(walletAddress);notify('Wallet address copied.');}}>Copy wallet address</button></div></div>}
+            {walletTab==='send' && <form className="wallet-tab-panel wallet-send" onSubmit={sendWalletAsset}><label>Asset<select value={sendAsset} onChange={e=>setSendAsset(e.target.value)}><option value="ETH">ETH</option>{customToken && <option value="TOKEN">{customToken.symbol}</option>}</select></label><label>Recipient address<input value={sendTo} onChange={e=>setSendTo(e.target.value)} placeholder="0x…" autoComplete="off"/></label><label>Amount<input value={sendAmount} onChange={e=>setSendAmount(e.target.value)} placeholder="0.00" inputMode="decimal"/></label><button type="submit" disabled={walletBusy}>{walletBusy?'Waiting for wallet…':'Review & send'}</button><small>Transactions are signed by your Privy wallet. Network: Base mainnet.</small></form>}
+            {walletTab==='swap' && <div className="wallet-tab-panel wallet-swap"><span className="swap-mark">⇄</span><strong>Swap on Base</strong><p>Swap routing is not yet connected to Cranked. You can trade using Uniswap on Base without leaving your wallet custody.</p><a href="https://app.uniswap.org/swap?chain=base" target="_blank" rel="noreferrer">Open Uniswap on Base <ArrowUpRight size={14}/></a><small>Direct in-app swaps require a swap aggregator integration and its API configuration. No swap transaction is sent from this panel.</small></div>}
+            {walletError && <p className="wallet-error" role="alert">{walletError}</p>}{walletTx && <p className="wallet-tx">Transaction: <a href={'https://basescan.org/tx/'+walletTx} target="_blank" rel="noreferrer">{walletTx.slice(0,12)}…{walletTx.slice(-8)} ↗</a></p>}
+          </>}
+        </section>
+        <div className="agent-window"><div className="window-bar"><div className="window-dots"><i/><i/><i/></div><span>CRANKED / COMMAND CENTER</span><Command size={13}/></div><div className="agent-greeting"><div className="agent-avatar">c.</div><div><strong>{authenticated ? 'Wallet connected' : 'Hey, I’m Cranked.'}</strong><small>{authenticated ? shortAddress : 'Your on-chain agent wallet'}</small></div><span className="network-pill">ON BASE</span></div><div className="command-panel"><small>{authenticated ? 'PRIVY WALLET CONNECTED · BASE' : 'CLANKER V5 TOKEN LAUNCH AGENT'}</small><strong>{authenticated ? 'What should we build today?' : 'Describe the token you want to launch.'}</strong><div className="suggestions"><button type="button" onClick={() => setCommand('Deploy a token called Moon Pepe ticker MPEPE')}>Create a token</button><button type="button" onClick={() => setCommand('Deploy a token on Clanker')}>Deploy on Clanker</button></div></div><form className="command-input" onSubmit={submitCommand}><input value={command} onChange={e => setCommand(e.target.value)} placeholder="e.g. Deploy a token called Moon Pepe ticker MPEPE" aria-label="Agent command"/><button aria-label="Prepare token"><ArrowUpRight size={15}/></button></form>{deploymentDraft && <div className="agent-builder"><div className="builder-heading"><strong>Token launch setup</strong><span>CLANKER V5 · BASE</span></div><label>Token name<input value={deploymentDraft.name} onChange={e => updateDraft('name',e.target.value)} maxLength={32}/></label><label>Token symbol<input value={deploymentDraft.symbol} onChange={e => updateDraft('symbol',e.target.value.toUpperCase())} maxLength={10}/></label><label>Description<textarea value={deploymentDraft.description} onChange={e => updateDraft('description',e.target.value)} rows={2} maxLength={500} placeholder="What is this token about?"/></label><label>Token image URL <span className="optional-label">OPTIONAL · IPFS OR HTTPS</span><input value={deploymentDraft.image} onChange={e => updateDraft('image',e.target.value)} placeholder="https://… or ipfs://…"/></label><label>X profile URL <span className="optional-label">OPTIONAL</span><input value={deploymentDraft.socialUrl} onChange={e => updateDraft('socialUrl',e.target.value)} placeholder="https://x.com/…"/></label><div className="builder-fees"><label>Buy tax %<input type="number" min="1" max="10" step="0.1" value={deploymentDraft.buyFee} onChange={e => updateDraft('buyFee',e.target.value)}/></label><label>Sell tax %<input type="number" min="1" max="10" step="0.1" value={deploymentDraft.sellFee} onChange={e => updateDraft('sellFee',e.target.value)}/></label></div>{deploymentError && <p className="builder-error" role="alert">{deploymentError}</p>}{deploymentAddress ? <div className="builder-success"><strong>Token deployed</strong><span>{deploymentAddress}</span><a href={'https://basescan.org/token/'+deploymentAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a>{deploymentTx && <a href={'https://basescan.org/tx/'+deploymentTx} target="_blank" rel="noreferrer">View deployment transaction ↗</a>}</div> : deploymentStage === 'uncertain' ? <div className="builder-success builder-uncertain"><strong>Transaction status needs checking</strong><span>{deploymentTx || 'Wallet/RPC submission could not be confirmed.'}</span>{deploymentTx && <a href={'https://basescan.org/tx/'+deploymentTx} target="_blank" rel="noreferrer">Check transaction on BaseScan ↗</a>}<p>Do not submit another launch until you confirm whether this transaction succeeded.</p></div> : <><div className="builder-actions">{deploymentStage !== 'ready' && <button type="button" disabled={deploymentBusy} onClick={simulateDeployment}>{deploymentBusy ? 'Checking…' : 'Simulate launch'}</button>}{deploymentStage === 'ready' && <button type="button" disabled={deploymentBusy} onClick={deployToken}>{deploymentBusy ? 'Sending…' : 'Confirm & deploy'}</button>}<button type="button" className="builder-cancel" disabled={deploymentBusy} onClick={() => {setDeploymentDraft(null);setDeploymentStage('');setDeploymentError('');}}>Cancel</button></div>{deploymentStage === 'sending' || deploymentStage === 'confirming' ? <p className="builder-status">{deploymentStage === 'sending' ? 'Waiting for wallet approval…' : 'Transaction submitted. Waiting for Base confirmation…'} {deploymentTx && <a href={'https://basescan.org/tx/'+deploymentTx} target="_blank" rel="noreferrer">View transaction</a>}</p> : deploymentStage === 'ready' ? <p className="builder-status">Simulation passed. Confirming will request a transaction signature from your wallet.</p> : <p className="builder-status">No transaction is sent until you simulate and confirm.</p>}</>}</div>}<div className="agent-foot"><span>{authenticated ? 'Your wallet signs every deployment · Base' : 'Connect a wallet to simulate and deploy'}</span><Sparkles size={14}/></div><div className="window-network"><span/> BASE NETWORK</div></div><div className="command-page-note"><span className="live-dot"/> PRIVATE KEY NEVER LEAVES YOUR WALLET</div></div>
     </section>
     <footer className="footer section-wrap"><a className="brand" href="/"><span className="brand-face">C</span><span>Cranked</span></a><span>BUILT ON BASE <i/> MADE FOR ONCHAIN</span><a href="/">BACK HOME ↑</a></footer>
     {notice && <div className="toast"><Sparkles size={15}/>{notice}</div>}
