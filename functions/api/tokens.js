@@ -77,11 +77,14 @@ export async function onRequest({ request }) {
   const incoming = new URL(request.url);
   const q = (incoming.searchParams.get('q') || '').trim().slice(0, 64);
   const cursor = incoming.searchParams.get('cursor');
+  const topView = incoming.searchParams.get('view') === 'top' && !q;
   const limit = Math.min(60, Math.max(1, Number(incoming.searchParams.get('limit') || 20) || 20));
   const params = new URLSearchParams({ chainId: '8453', limit: String(limit) });
   if (q) params.set('q', q);
   if (cursor) params.set('cursor', cursor);
-  const attempts = q || cursor
+  const attempts = topView
+    ? [{ path: '/api/tokens/trending?chainId=8453', source: 'Clanker Trending' }]
+    : q || cursor
     ? [{ path: '/api/tokens?' + params.toString(), source: q ? 'Clanker Token Search' : 'Clanker Token List' }]
     : [
         { path: '/api/tokens?' + params.toString(), source: 'Clanker Token List' },
@@ -91,7 +94,18 @@ export async function onRequest({ request }) {
   for (const attempt of attempts) {
     try {
       const payload = await requestJson(attempt.path, Boolean(q));
-      const rows = extractTokenRows(payload);
+      let rows = extractTokenRows(payload);
+      if (topView && rows.length) {
+        rows = await Promise.all(rows.slice(0, 6).map(async (token) => {
+          const address = token.contract_address || token.contractAddress || token.token_address || token.tokenAddress || token.address || token.attributes?.contract_address || token.attributes?.address;
+          if (!address) return token;
+          try {
+            const market = await requestJson('/api/tokens/' + encodeURIComponent(address) + '/market?chainId=8453');
+            const m = market?.data && !Array.isArray(market.data) ? market.data : market;
+            return { ...token, marketData: m, ...m };
+          } catch { return token; }
+        }));
+      }
       if (!rows.length && !Array.isArray(payload?.data)) {
         errors.push({ endpoint: attempt.path, reason: 'Clanker returned an unrecognized token response.', responseShape: shapeOf(payload) });
         continue;
@@ -99,6 +113,7 @@ export async function onRequest({ request }) {
       return Response.json({
         tokens: rows,
         source: attempt.source,
+        view: topView ? 'top' : undefined,
         chainId: 8453,
         total: payload.total ?? rows.length,
         cursor: payload.cursor ?? payload.nextCursor ?? payload.next_cursor ?? null
