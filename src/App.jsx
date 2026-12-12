@@ -37,7 +37,7 @@ function normalizeToken(t, i) {
   const image = valueAt(t, ['img_url','image_url','imageUrl','image','metadata.image']);
   const poolAddress = valueAt(t, ['pool_address','poolAddress','pool.address']);
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
-  return { name, ticker:'
+  return { name, ticker:'$' + String(symbol).replace(/^\$/, ''), symbol:String(symbol).slice(0,1).toUpperCase(), image, poolAddress, price:money(price), change:change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%', volume:volume === null ? '—' : money(volume), date:parsedDate, address, tone:['mint','silver','peach','violet','purple','blue'][i % 6] };
 }
 function scrollTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
