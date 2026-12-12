@@ -38,10 +38,21 @@ function valueAt(obj, paths) {
   return walk(obj);
 }
 function money(value) {
+  if (value && typeof value === 'object') value = value.usd ?? value.value ?? value.priceUsd ?? value.price_usd ?? value.amount ?? null;
   if (value === null || value === undefined || value === '') return '—';
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   return '$' + (n < 0.0001 ? n.toFixed(8) : n < 1 ? n.toFixed(6) : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+}
+function normalizeImage(value) {
+  if (value && typeof value === 'object') value = value.url || value.src || value.uri || value.original || value.imageUrl || value.image_url;
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const url = value.trim();
+  if (url.startsWith('ipfs://ipfs/')) return 'https://ipfs.io/ipfs/' + url.slice(12);
+  if (url.startsWith('ipfs://')) return 'https://ipfs.io/ipfs/' + url.slice(7);
+  if (url.startsWith('/ipfs/')) return 'https://ipfs.io' + url;
+  if (/^[a-zA-Z0-9]{46,}$/.test(url)) return 'https://ipfs.io/ipfs/' + url;
+  return url;
 }
 function normalizeToken(t, i) {
   const name = valueAt(t, ['name','attributes.name','token.name','tokenName','metadata.name']) || 'Unknown token';
