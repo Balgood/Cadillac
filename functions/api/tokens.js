@@ -59,12 +59,24 @@ function extractTokenRows(payload) {
     return payload.data.map(flattenRecord).filter(isTokenRecord);
   }
   if (Array.isArray(payload?.trending)) {
+    // Current Clanker response keys token records by the lowercase pool address
+    // stored in each trending pool's attributes.address (not by entry.id).
     const tokenMap = payload.tokens && typeof payload.tokens === 'object' ? payload.tokens : {};
     const rows = payload.trending.map((entry) => {
+      const attrs = entry?.attributes && typeof entry.attributes === 'object' ? entry.attributes : {};
       const rel = entry?.relationships?.token?.data || entry?.relationships?.clanker?.data;
+      const poolAddress = attrs.address || attrs.pool_address || attrs.poolAddress;
       const relatedId = rel?.id || entry?.id;
-      const mapped = relatedId ? (tokenMap[relatedId] || tokenMap[String(relatedId).toLowerCase()]) : null;
-      return flattenRecord(mapped ? { ...mapped, ...entry } : entry);
+      const mapped = (poolAddress && (tokenMap[String(poolAddress).toLowerCase()] || tokenMap[poolAddress])) ||
+        (relatedId && (tokenMap[relatedId] || tokenMap[String(relatedId).toLowerCase()])) || null;
+      if (!mapped) return null;
+      const token = flattenRecord(mapped);
+      return {
+        ...token,
+        poolAddress: poolAddress || token.poolAddress || token.pool_address,
+        marketData: attrs,
+        trendingData: attrs
+      };
     }).filter(isTokenRecord);
     if (rows.length) return rows;
   }
