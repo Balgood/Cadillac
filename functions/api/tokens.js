@@ -24,37 +24,53 @@ async function requestJson(path, isSearch = false) {
   catch { throw new Error('Clanker returned non-JSON data'); }
 }
 
+function flattenRecord(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+  const attrs = item.attributes && typeof item.attributes === 'object' ? item.attributes : {};
+  const metadata = item.metadata || attrs.metadata || {};
+  return {
+    ...item,
+    ...attrs,
+    ...(metadata && typeof metadata === 'object' ? { metadata } : {}),
+    ...(item.id && !item.address && !item.contract_address ? { recordId: item.id } : {})
+  };
+}
+
+function tokenAddress(item) {
+  const attrs = item?.attributes || {};
+  const token = item?.token || attrs.token || {};
+  return item?.contract_address || item?.contractAddress || item?.token_address ||
+    item?.tokenAddress || item?.address || attrs.contract_address || attrs.contractAddress ||
+    attrs.token_address || attrs.tokenAddress || attrs.address || token.address ||
+    item?.relationships?.token?.data?.id || null;
+}
+
 function isTokenRecord(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
   const attrs = item.attributes && typeof item.attributes === 'object' ? item.attributes : {};
-  const address = item.contract_address || item.contractAddress || item.token_address ||
-    item.tokenAddress || item.address || attrs.contract_address || attrs.address;
-  const name = item.name || attrs.name;
-  const symbol = item.symbol || attrs.symbol;
+  const address = tokenAddress(item);
+  const name = item.name || attrs.name || item.token?.name;
+  const symbol = item.symbol || attrs.symbol || item.token?.symbol;
   return Boolean(address && (name || symbol));
 }
 
 function extractTokenRows(payload) {
-  // Clanker's token-list endpoint returns JSON:API-style data records.
   if (Array.isArray(payload?.data)) {
-    return payload.data.filter(isTokenRecord);
+    return payload.data.map(flattenRecord).filter(isTokenRecord);
   }
-  // Trending uses JSON:API relationship records and an address-keyed token map.
   if (Array.isArray(payload?.trending)) {
     const tokenMap = payload.tokens && typeof payload.tokens === 'object' ? payload.tokens : {};
     const rows = payload.trending.map((entry) => {
-      const attrs = entry?.attributes || {};
       const rel = entry?.relationships?.token?.data || entry?.relationships?.clanker?.data;
       const relatedId = rel?.id || entry?.id;
       const mapped = relatedId ? (tokenMap[relatedId] || tokenMap[String(relatedId).toLowerCase()]) : null;
-      return mapped ? { ...mapped, ...attrs } : { ...attrs, id: entry?.id };
+      return flattenRecord(mapped ? { ...mapped, ...entry } : entry);
     }).filter(isTokenRecord);
     if (rows.length) return rows;
   }
-  // Compatibility with older/alternate Clanker response envelopes.
   for (const candidate of [payload?.tokens, payload?.results, payload?.items, payload?.data?.tokens]) {
     if (Array.isArray(candidate)) {
-      const rows = candidate.filter(isTokenRecord);
+      const rows = candidate.map(flattenRecord).filter(isTokenRecord);
       if (rows.length) return rows;
     }
   }
@@ -97,18 +113,18 @@ export async function onRequest({ request }) {
       let rows = extractTokenRows(payload);
       if (topView && rows.length) {
         rows = await Promise.all(rows.slice(0, 6).map(async (token) => {
-          const address = token.contract_address || token.contractAddress || token.token_address || token.tokenAddress || token.address || token.attributes?.contract_address || token.attributes?.address;
+          const address = tokenAddress(token);
           if (!address) return token;
           try {
             const market = await requestJson('/api/tokens/' + encodeURIComponent(address) + '/market?chainId=8453');
-            const marketRecord = market?.data && !Array.isArray(market.data) ? market.data : market;
+            const marketRaw = market?.data ?? market;
+            const marketRecord = Array.isArray(marketRaw) ? (marketRaw[0] || {}) : marketRaw;
             const marketAttrs = marketRecord?.attributes && typeof marketRecord.attributes === 'object' ? marketRecord.attributes : {};
             const marketNested = marketRecord?.marketData || marketRecord?.market_data || marketRecord?.market || marketRecord?.pool_market_data || {};
             const m = { ...(marketRecord || {}), ...marketAttrs, ...(marketNested || {}) };
-            const tokenAttrs = token?.attributes && typeof token.attributes === 'object' ? token.attributes : {};
-            const tokenMetadata = token?.metadata || tokenAttrs?.metadata || token?.token?.metadata || {};
-            const tokenImage = token?.imageUrl || token?.image_url || token?.img_url || token?.logoUrl || tokenAttrs?.imageUrl || tokenAttrs?.image_url || tokenAttrs?.img_url || tokenMetadata?.image || tokenMetadata?.imageUrl || token?.token?.imageUrl || token?.token?.image;
-            return { ...token, ...tokenAttrs, ...(tokenImage ? { imageUrl: tokenImage } : {}), marketData: m, ...m };
+            const tokenMetadata = token?.metadata || token?.token?.metadata || {};
+            const tokenImage = token?.imageUrl || token?.image_url || token?.img_url || token?.logoUrl || token?.logo_url || tokenMetadata?.image || tokenMetadata?.imageUrl || token?.token?.imageUrl || token?.token?.image;
+            return { ...token, ...(tokenImage ? { imageUrl: tokenImage } : {}), marketData: m, ...m };
           } catch { return token; }
         }));
       }
