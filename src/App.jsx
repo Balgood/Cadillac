@@ -204,7 +204,7 @@ export default function App() {
     finally { setAnalysisLoading(false); }
   };
 
-  const isCommandPage = window.location.pathname.replace(/\\/+$/, '') === '/command';
+  const isCommandPage = (window.location.pathname === '/command' || window.location.pathname === '/command/');
   if (isCommandPage) return <main className="site-shell command-page">
     <header className="nav">
       <a className="brand" href="/" aria-label="Cranked home"><span className="brand-face">C</span><span>Cranked</span></a>
