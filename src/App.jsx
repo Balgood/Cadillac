@@ -21,7 +21,21 @@ function valueAt(obj, paths) {
     const value = path.split('.').reduce((v, key) => v?.[key], obj);
     if (value !== undefined && value !== null && value !== '') return value;
   }
-  return null;
+  const wanted = new Set(paths.map(path => path.split('.').at(-1).toLowerCase()));
+  const seen = new Set();
+  const walk = (node, depth = 0) => {
+    if (!node || typeof node !== 'object' || depth > 6 || seen.has(node)) return null;
+    seen.add(node);
+    for (const [key, value] of Object.entries(node)) {
+      if (wanted.has(key.toLowerCase()) && value !== undefined && value !== null && value !== '') return value;
+    }
+    for (const value of Object.values(node)) {
+      const found = walk(value, depth + 1);
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  return walk(obj);
 }
 function money(value) {
   if (value === null || value === undefined || value === '') return '—';
@@ -32,13 +46,13 @@ function money(value) {
 function normalizeToken(t, i) {
   const name = valueAt(t, ['name','attributes.name','token.name','tokenName','metadata.name']) || 'Unknown token';
   const symbol = valueAt(t, ['symbol','attributes.symbol','token.symbol','tokenSymbol','metadata.symbol']) || name.slice(0, 5).toUpperCase();
-  const price = valueAt(t, ['marketData.priceUsd','marketData.price_usd','marketData.price.usd','marketData.usdPrice','marketData.price','priceUsd','price_usd','price.usd','market.priceUsd','market.price_usd','market.price','pool.priceUsd','pool.price_usd','pair.priceUsd','pair.price_usd','metadata.priceUsd']);
+  const price = valueAt(t, ['marketData.priceUsd','marketData.price_usd','marketData.price.usd','marketData.usdPrice','marketData.price','priceUsd','price_usd','price.usd','market.priceUsd','market.price_usd','market.price','pool.priceUsd','pool.price_usd','pair.priceUsd','pair.price_usd','metadata.priceUsd','priceUsdValue','usd_price','tokenPriceUsd','token_price_usd']);
   const marketCap = valueAt(t, ['marketData.marketCapUsd','marketData.market_cap_usd','marketData.marketCap','marketData.market_cap','marketData.fdvUsd','marketData.fdv','marketCapUsd','market_cap_usd','marketCap','market_cap','fdvUsd','fdv','market.marketCapUsd','market.marketCap','market.market_cap']);
   const change = valueAt(t, ['priceChange24h','price_change_24h','change24h','market.priceChange24h','market.change24h','pair.priceChange24h','pair.price_change_24h','pair.price_change_percentage.h24','marketData.priceChange24h']);
   const volume = valueAt(t, ['marketData.volume24hUsd','marketData.volume24h','marketData.volume_usd.h24','marketData.volumeUsd24h','marketData.volume24hUSD','volume24h','volume24hUsd','volume_24h','volume_usd.h24','market.volume24h','market.volume24hUsd','pair.volume24h','pair.volume_usd.h24','pair.volume_usd_24h','volumeUsd24h']);
   const address = valueAt(t, ['contract_address','contractAddress','token_address','tokenAddress','address','attributes.contract_address','attributes.address','token.address']);
   const date = valueAt(t, ['created_at','deployed_at','deployedAt','createdAt','timestamp','deploymentTimestamp']);
-  const image = valueAt(t, ['imageUrl','image_url','img_url','imgUrl','logoUrl','logo_url','image','metadata.image','metadata.imageUrl','metadata.image_url','token.imageUrl','token.image_url','token.img_url','attributes.imageUrl','attributes.image_url','attributes.img_url']);
+  const image = valueAt(t, ['imageUrl','image_url','img_url','imgUrl','logoUrl','logo_url','image','metadata.image','metadata.imageUrl','metadata.image_url','token.imageUrl','token.image_url','token.img_url','token.image','token.metadata.image','attributes.imageUrl','attributes.image_url','attributes.img_url','attributes.image','attributes.metadata.image','clanker.image','tokenInfo.image','token_info.image']);
   const poolAddress = valueAt(t, ['pool_address','poolAddress','pool.address']);
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
   return { name, ticker:'$' + String(symbol).replace(/^\$/, ''), symbol:String(symbol).slice(0,1).toUpperCase(), image, poolAddress, price:money(price), marketCap:money(marketCap), change:change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%', volume:volume === null ? '—' : money(volume), date:parsedDate, address, tone:['mint','silver','peach','violet','purple','blue'][i % 6] };
