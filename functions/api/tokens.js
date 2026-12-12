@@ -101,7 +101,8 @@ export async function onRequest({ request }) {
           if (!address) return token;
           try {
             const market = await requestJson('/api/tokens/' + encodeURIComponent(address) + '/market?chainId=8453');
-            const m = market?.data && !Array.isArray(market.data) ? market.data : market;
+            const marketRecord = market?.data && !Array.isArray(market.data) ? market.data : market;
+            const m = marketRecord?.attributes && typeof marketRecord.attributes === 'object' ? { ...marketRecord, ...marketRecord.attributes } : marketRecord;
             return { ...token, marketData: m, ...m };
           } catch { return token; }
         }));
