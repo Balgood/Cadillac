@@ -20,3 +20,24 @@
   .agent-wrap{margin-bottom:0}
   .agent-caption{margin:14px 0 0 auto}
 }
+
+
+/* Cranked Clanker V5 token launch builder */
+.agent-builder{margin-top:12px;padding:15px;border:1px solid #3a3048;border-radius:10px;background:#0b090f;display:grid;gap:11px}
+.builder-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.builder-heading strong{font-size:11px}.builder-heading span,.optional-label{color:#8e849b;font:7px 'DM Mono';letter-spacing:.7px}
+.agent-builder label{display:grid;gap:6px;color:#a8a0b1;font-size:9px}
+.agent-builder input,.agent-builder textarea{width:100%;min-width:0;border:1px solid #302a39;border-radius:6px;background:#111017;color:#f2edf8;padding:9px 10px;font:10px Inter,system-ui,sans-serif;outline:none}
+.agent-builder input:focus,.agent-builder textarea:focus{border-color:#9871d0}
+.agent-builder textarea{resize:vertical;line-height:1.5}
+.builder-fees{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.builder-actions{display:flex;gap:8px;flex-wrap:wrap}
+.builder-actions button{border:0;border-radius:6px;background:#a77cf4;color:#170d25;padding:10px 13px;font-size:9px;font-weight:700}
+.builder-actions button:disabled{opacity:.55;cursor:wait}
+.builder-actions .builder-cancel{border:1px solid #38313f;background:transparent;color:#b8afc2}
+.builder-error{margin:0;color:#ff9daa;font-size:9px;line-height:1.6;overflow-wrap:anywhere}
+.builder-status{margin:0;color:#94899f;font-size:8px;line-height:1.6}
+.builder-status a,.builder-success a{color:#bda0ff}
+.builder-success{display:grid;gap:8px;padding:12px;border:1px solid #275447;border-radius:7px;background:#0c1916}
+.builder-success strong{color:#8ce2c8;font-size:11px}.builder-success span{color:#c7b5dc;font:9px 'DM Mono';overflow-wrap:anywhere}.builder-success a{font-size:9px}
+@media(max-width:420px){.agent-builder{padding:12px}.builder-heading span{font-size:6px}.builder-actions button{flex:1}}
