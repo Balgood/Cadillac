@@ -64,11 +64,20 @@ function shapeOf(value) {
   };
 }
 
-export async function onRequest() {
-  const attempts = [
-    { path: '/api/tokens?chainId=8453', source: 'Clanker Token List' },
-    { path: '/api/tokens/trending?chainId=8453', source: 'Clanker Trending' }
-  ];
+export async function onRequest({ request }) {
+  const incoming = new URL(request.url);
+  const q = (incoming.searchParams.get('q') || '').trim().slice(0, 64);
+  const cursor = incoming.searchParams.get('cursor');
+  const limit = Math.min(60, Math.max(1, Number(incoming.searchParams.get('limit') || 30) || 30));
+  const params = new URLSearchParams({ chainId: '8453', limit: String(limit) });
+  if (q) params.set('q', q);
+  if (cursor) params.set('cursor', cursor);
+  const attempts = q || cursor
+    ? [{ path: '/api/tokens?' + params.toString(), source: q ? 'Clanker Token Search' : 'Clanker Token List' }]
+    : [
+        { path: '/api/tokens?' + params.toString(), source: 'Clanker Token List' },
+        { path: '/api/tokens/trending?chainId=8453', source: 'Clanker Trending' }
+      ];
   const errors = [];
   for (const attempt of attempts) {
     try {
@@ -83,7 +92,7 @@ export async function onRequest() {
         source: attempt.source,
         chainId: 8453,
         total: payload.total ?? rows.length,
-        cursor: payload.cursor ?? null
+        cursor: payload.cursor ?? payload.nextCursor ?? payload.next_cursor ?? null
       }, {
         headers: {
           'Cache-Control': 'public, max-age=15, s-maxage=15',
