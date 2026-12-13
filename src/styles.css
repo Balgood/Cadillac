@@ -230,3 +230,44 @@ body{background:#0d0906;color:#f8f1e9}
 /* Keep token details and notifications as viewport overlays above the Vanta layer */
 .site-shell>.token-modal-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center}
 .site-shell>.toast{position:fixed;z-index:40}
+
+
+/* Cranked interactive button micro-interactions */
+button,a.primary-button,a.launch-button,.secondary-button{
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,border-color .2s ease,background-color .2s ease,color .2s ease,filter .2s ease;
+}
+button:focus-visible,a.primary-button:focus-visible,a.launch-button:focus-visible,.secondary-button:focus-visible{
+  outline:2px solid #ffb15c;
+  outline-offset:3px;
+}
+@media(hover:hover) and (pointer:fine){
+  .primary-button:hover,.launch-button:hover,.analyzer-form button:hover,.builder-actions button:not(:disabled):hover,.wallet-add-token button:not(:disabled):hover,.wallet-send>button:not(:disabled):hover,.wallet-swap-form form>button:not(:disabled):hover,.swap-quote button:not(:disabled):hover{
+    transform:translateY(-2px);
+    filter:brightness(1.12);
+    box-shadow:0 7px 24px rgba(255,138,50,.25),0 0 0 1px rgba(255,190,125,.12);
+  }
+  .secondary-button:hover,.wallet-refresh:hover,.wallet-address-card button:hover,.wallet-receive button:hover,.watch-button:hover,.market-tabs button:hover,.wallet-tabs button:hover,.token-modal-close:hover{
+    transform:translateY(-2px);
+    border-color:#ffad63;
+    box-shadow:0 6px 18px rgba(255,138,50,.12);
+    color:#fff0df;
+  }
+  .suggestions button:hover,.swap-coin-menu>button:hover,.market-load-more button:hover{
+    transform:translateY(-1px);
+    border-color:#ffad63;
+    box-shadow:0 5px 16px rgba(255,138,50,.12);
+  }
+  .feature-card button:hover,.view-all:hover,.command-back:hover,.token-modal-link:hover{
+    color:#fff0df;
+    text-shadow:0 0 12px rgba(255,173,92,.35);
+  }
+}
+button:active,a.primary-button:active,a.launch-button:active,.secondary-button:active{
+  transform:translateY(1px) scale(.98);
+  box-shadow:none;
+}
+@media(prefers-reduced-motion:reduce){
+  button,a.primary-button,a.launch-button,.secondary-button{transition:none}
+  button:active,a.primary-button:active,a.launch-button:active,.secondary-button:active{transform:none}
+}
