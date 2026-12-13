@@ -225,3 +225,8 @@ body{background:#0d0906;color:#f8f1e9}
 .vanta-layer canvas{display:block;width:100%!important;height:100%!important}
 @media(max-width:760px){.site-shell>.vanta-layer,.command-page>.vanta-layer{opacity:.3}}
 @media(prefers-reduced-motion:reduce){.site-shell>.vanta-layer,.command-page>.vanta-layer{opacity:.18}}
+
+
+/* Keep token details and notifications as viewport overlays above the Vanta layer */
+.site-shell>.token-modal-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center}
+.site-shell>.toast{position:fixed;z-index:40}
