@@ -588,8 +588,34 @@ export default function App() {
             {walletTab==='swap' && <div className="wallet-tab-panel wallet-swap wallet-swap-form">
               <div className="swap-heading"><span className="swap-mark">⇄</span><div><strong>Swap on Base</strong><small>UNISWAP V3 · DIRECT ON-CHAIN ROUTING</small></div></div>
               <form onSubmit={getSwapQuote}>
-                <label>Pay with<SwapCoinPicker value={swapTokenIn} open={swapInPickerOpen} setOpen={setSwapInPickerOpen} onChange={value=>{setSwapTokenIn(value);setSwapQuote(null);}} options={[{value:'ETH',symbol:'Ξ',icon:'eth',label:'Ethereum',detail:'ETH · Native on Base'},...(customToken?[{value:customToken.address,symbol:customToken.symbol.slice(0,2),label:customToken.symbol,detail:'Custom ERC-20'}]:[]),{value:UNISWAP_V3.weth,symbol:'W',icon:'weth',label:'Wrapped Ether',detail:'WETH · Base'},{value:'0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',symbol:']}/></label>
-                <label>Receive<SwapCoinPicker value={swapTokenOut} open={swapOutPickerOpen} setOpen={setSwapOutPickerOpen} onChange={value=>{setSwapTokenOut(value);setSwapQuote(null);}} options={[{value:'ETH',symbol:'Ξ',label:'Ethereum',detail:'ETH · Native on Base'},...(customToken?[{value:customToken.address,symbol:customToken.symbol.slice(0,2),label:customToken.symbol,detail:'Custom ERC-20'}]:[]),{value:UNISWAP_V3.weth,symbol:'W',label:'Wrapped Ether',detail:'WETH · Base'},{value:'0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',symbol:'USD',label:'USD Coin',detail:'USDC · Base'}]}/></label>
+                <label>Pay with
+                  <SwapCoinPicker
+                    value={swapTokenIn}
+                    open={swapInPickerOpen}
+                    setOpen={setSwapInPickerOpen}
+                    onChange={value => { setSwapTokenIn(value); setSwapQuote(null); }}
+                    options={[
+                      { value: 'ETH', symbol: 'Ξ', icon: 'eth', label: 'Ethereum', detail: 'ETH · Native on Base' },
+                      ...(customToken ? [{ value: customToken.address, symbol: customToken.symbol.slice(0, 2), label: customToken.symbol, detail: 'Custom ERC-20' }] : []),
+                      { value: UNISWAP_V3.weth, symbol: 'W', icon: 'weth', label: 'Wrapped Ether', detail: 'WETH · Base' },
+                      { value: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', symbol: '$', icon: 'usdc', label: 'USD Coin', detail: 'USDC · Base' }
+                    ]}
+                  />
+                </label>
+                <label>Receive
+                  <SwapCoinPicker
+                    value={swapTokenOut}
+                    open={swapOutPickerOpen}
+                    setOpen={setSwapOutPickerOpen}
+                    onChange={value => { setSwapTokenOut(value); setSwapQuote(null); }}
+                    options={[
+                      { value: 'ETH', symbol: 'Ξ', icon: 'eth', label: 'Ethereum', detail: 'ETH · Native on Base' },
+                      ...(customToken ? [{ value: customToken.address, symbol: customToken.symbol.slice(0, 2), label: customToken.symbol, detail: 'Custom ERC-20' }] : []),
+                      { value: UNISWAP_V3.weth, symbol: 'W', icon: 'weth', label: 'Wrapped Ether', detail: 'WETH · Base' },
+                      { value: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', symbol: '$', icon: 'usdc', label: 'USD Coin', detail: 'USDC · Base' }
+                    ]}
+                  />
+                </label>
                 <label>Amount<input value={swapAmount} onChange={e=>{setSwapAmount(e.target.value);setSwapQuote(null);}} placeholder="0.00" inputMode="decimal"/></label>
                 <label>Slippage<select value={swapSlippage} onChange={e=>setSwapSlippage(e.target.value)}><option value="0.1">0.1%</option><option value="0.5">0.5%</option><option value="1">1.0%</option><option value="2">2.0%</option></select></label>
                 <button type="submit" disabled={swapBusy || !authenticated}>{swapBusy?'Fetching quote…':'Get swap quote'}</button>
