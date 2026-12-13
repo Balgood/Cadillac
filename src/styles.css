@@ -271,3 +271,16 @@ button:active,a.primary-button:active,a.launch-button:active,.secondary-button:a
   button,a.primary-button,a.launch-button,.secondary-button{transition:none}
   button:active,a.primary-button:active,a.launch-button:active,.secondary-button:active{transform:none}
 }
+
+/* Refine mobile tap and focus states: remove the browser's teal tap flash,
+   while keeping a clear Cranked-orange keyboard focus indicator. */
+:where(button,a,input,select,textarea,[role="button],[tabindex]):where(:focus,:active){
+  -webkit-tap-highlight-color:transparent;
+}
+:where(button,a,[role="button"],[tabindex]):focus:not(:focus-visible){
+  outline:none;
+}
+:where(button,a,[role="button"],[tabindex]):focus-visible{
+  outline:2px solid #ffb15c;
+  outline-offset:3px;
+}
