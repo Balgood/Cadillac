@@ -213,3 +213,15 @@ body{background:#0d0906;color:#f8f1e9}
 .pons-engine-note strong{color:#ffb15c;font-size:10px}
 .pons-engine-links{display:flex;gap:14px;flex-wrap:wrap}
 .pons-engine-note a{color:#ffb15c;text-decoration:none}
+
+
+/* Cranked Vanta.js NET ambient background */
+.site-shell,.command-page{position:relative;isolation:isolate;background:transparent}
+.site-shell>.vanta-layer,.command-page>.vanta-layer{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.46;overflow:hidden}
+.site-shell>:not(.vanta-layer),.command-page>:not(.vanta-layer){position:relative;z-index:1}
+.site-shell>.nav{position:sticky;top:0;z-index:20;background:rgba(9,8,13,.78);backdrop-filter:blur(16px)}
+.command-page>.nav{position:relative;z-index:20;background:rgba(9,8,13,.78);backdrop-filter:blur(16px)}
+.site-shell .market-section,.site-shell .roadmap-section{background:rgba(14,12,18,.78);backdrop-filter:blur(3px)}
+.vanta-layer canvas{display:block;width:100%!important;height:100%!important}
+@media(max-width:760px){.site-shell>.vanta-layer,.command-page>.vanta-layer{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.site-shell>.vanta-layer,.command-page>.vanta-layer{opacity:.18}}
