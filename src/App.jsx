@@ -535,7 +535,8 @@ export default function App() {
     finally { setSwapBusy(false); }
   };
   const isCommandPage = (window.location.pathname === '/command' || window.location.pathname === '/command/');
-  if (isCommandPage) return <main className="site-shell command-page">\n    <VantaBackground />
+  if (isCommandPage) return <main className="site-shell command-page">
+    <VantaBackground />
     <header className="nav">
       <a className="brand" href="/" aria-label="Cranked home"><span className="brand-face"><img src="https://iili.io/oTTUSvs.png" alt="" /></span><span>Cranked</span></a>
       <nav className="nav-links command-nav"><a href="/">Home</a><a href="/#market">Discover</a><a href="/#analyze">Analyze</a></nav>
@@ -575,7 +576,8 @@ export default function App() {
     <footer className="footer section-wrap"><a className="brand" href="/"><span className="brand-face"><img src="https://iili.io/oTTUSvs.png" alt="" /></span><span>Cranked</span></a><span>BUILT ON BASE <i/> MADE FOR ONCHAIN</span><a href="/">BACK HOME ↑</a></footer>
     {notice && <div className="toast"><Sparkles size={15}/>{notice}</div>}
   </main>;
-  return <main className="site-shell">\n    <VantaBackground />
+  return <main className="site-shell">
+    <VantaBackground />
     <header className="nav">
       <a className="brand" href="#home" aria-label="Cranked home"><span className="brand-face"><img src="https://iili.io/oTTUSvs.png" alt="" /></span><span>Cranked</span></a>
       <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
