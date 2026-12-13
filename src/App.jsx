@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import NET from 'vanta/dist/vanta.net.min';
+import * as THREE from 'three';
 import { usePrivy, useWallets } from '@privy-io/react-auth';
 import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot } from 'lucide-react';
 import { Clanker } from 'clanker-sdk/v5';
@@ -92,6 +94,37 @@ function SwapCoinPicker({ value, onChange, options, open, setOpen }) {
       <span className="swap-coin-symbol">{option.symbol}</span><span className="swap-coin-copy"><strong>{option.label}</strong><small>{option.detail || 'Base network'}</small></span>{option.value === value && <span className="swap-coin-check">✓</span>}
     </button>)}</div>}
   </div>;
+}
+
+function VantaBackground() {
+  const containerRef = useRef(null);
+  useEffect(() => {
+    if (!containerRef.current) return undefined;
+    let effect;
+    try {
+      effect = NET({
+        el: containerRef.current,
+        THREE,
+        mouseControls: true,
+        touchControls: true,
+        gyroControls: false,
+        minHeight: 200,
+        minWidth: 200,
+        scale: 1,
+        scaleMobile: 0.62,
+        color: 0x9270ff,
+        backgroundColor: 0x08070b,
+        points: 8,
+        maxDistance: 22,
+        spacing: 18,
+        showDots: true
+      });
+    } catch (error) {
+      console.warn('Cranked background animation could not start:', error);
+    }
+    return () => effect?.destroy?.();
+  }, []);
+  return <div className="vanta-layer" ref={containerRef} aria-hidden="true" />;
 }
 
 export default function App() {
@@ -502,7 +535,7 @@ export default function App() {
     finally { setSwapBusy(false); }
   };
   const isCommandPage = (window.location.pathname === '/command' || window.location.pathname === '/command/');
-  if (isCommandPage) return <main className="site-shell command-page">
+  if (isCommandPage) return <main className="site-shell command-page">\n    <VantaBackground />
     <header className="nav">
       <a className="brand" href="/" aria-label="Cranked home"><span className="brand-face"><img src="https://iili.io/oTTUSvs.png" alt="" /></span><span>Cranked</span></a>
       <nav className="nav-links command-nav"><a href="/">Home</a><a href="/#market">Discover</a><a href="/#analyze">Analyze</a></nav>
@@ -542,7 +575,7 @@ export default function App() {
     <footer className="footer section-wrap"><a className="brand" href="/"><span className="brand-face"><img src="https://iili.io/oTTUSvs.png" alt="" /></span><span>Cranked</span></a><span>BUILT ON BASE <i/> MADE FOR ONCHAIN</span><a href="/">BACK HOME ↑</a></footer>
     {notice && <div className="toast"><Sparkles size={15}/>{notice}</div>}
   </main>;
-  return <main className="site-shell">
+  return <main className="site-shell">\n    <VantaBackground />
     <header className="nav">
       <a className="brand" href="#home" aria-label="Cranked home"><span className="brand-face"><img src="https://iili.io/oTTUSvs.png" alt="" /></span><span>Cranked</span></a>
       <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
