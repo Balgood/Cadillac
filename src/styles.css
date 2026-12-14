@@ -289,8 +289,16 @@ button:active,a.primary-button:active,a.launch-button:active,.secondary-button:a
 .command-feedback{margin:12px 0 0;padding:12px 13px;border:1px solid #3b3150;border-radius:8px;background:#17121f;color:#d6c6f1;font-size:10px;line-height:1.7;overflow-wrap:anywhere}.command-feedback[role="status"]{box-shadow:inset 2px 0 #a77cf4}@media(max-width:760px){.command-feedback{font-size:11px;padding:11px}}
 
 
-/* Keep the Pay with token menu above the Receive field when expanded */
-.wallet-swap-form form>label:nth-of-type(1){position:relative;z-index:8}
-.wallet-swap-form form>label:nth-of-type(2){position:relative;z-index:7}
-.wallet-swap-form form>label:nth-of-type(1) .swap-coin-picker{z-index:9}
-.wallet-swap-form form>label:nth-of-type(2) .swap-coin-picker{z-index:7}
+
+/* Pay with menu expands in document flow so Receive can never cover it */
+.wallet-swap-form form>label:first-of-type .swap-coin-picker{z-index:12}
+.wallet-swap-form form>label:first-of-type .swap-coin-menu{
+  position:static;
+  width:100%;
+  max-width:100%;
+  margin-top:6px;
+  max-height:190px;
+  box-shadow:0 10px 24px #0009;
+}
+.wallet-swap-form form>label:nth-of-type(2){z-index:1}
+.wallet-swap-form form>label:nth-of-type(2) .swap-coin-picker{z-index:1}
