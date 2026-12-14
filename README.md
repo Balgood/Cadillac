@@ -68,13 +68,10 @@ On-chain launches and other wallet actions are consequential and may spend funds
 
 ## AI Music Studio (ACE-Step)
 
-The /studio page provides a Clanktune interface for original text-to-music generation. The model runs separately from Cloudflare Pages; Pages Functions proxy requests so the GPU service secret stays server-side.
+The /studio page provides original text-to-music generation through the official ACE-Step v1.5 Hugging Face Space. The Space exposes an asynchronous REST API: POST /v1/music/generate, GET /v1/jobs/{job_id}, and GET /v1/audio. Cloudflare Pages Functions proxy requests.
 
-Configure these Cloudflare Pages secrets/variables after deploying the GPU service:
+The default upstream is https://ace-music-ace-step-v1-5.hf.space. Set ACESTEP_API_URL only when replacing it with another compatible ACE-Step REST API base URL. ACESTEP_API_KEY is optional and only needed if the chosen endpoint requires authentication. Do not expose credentials in browser code.
 
-- ACESTEP_API_URL — base URL of your reachable ACE-Step API service, without a trailing slash.
-- ACESTEP_API_KEY — optional, only if API-key authentication is enabled on that service.\n- MUSIC_KV — create a Cloudflare KV namespace and bind it to this Pages project with the binding name MUSIC_KV. It stores hashed network-address counters for a soft limit of 3 generations per day.
+Bind a Cloudflare KV namespace to this Pages project with the binding name MUSIC_KV. It stores hashed network-address counters for a soft limit of 3 generation requests per day per network address. Cloudflare KV is eventually consistent, so this is an abuse-control limit rather than a billing-grade quota.
 
-The service must expose ACE-Step POST /release_task and POST /query_result endpoints. The API enforces a soft daily cap of 3 generation requests per network address using the MUSIC_KV binding; Cloudflare KV is eventually consistent, so this is an abuse-control limit rather than a billing-grade quota. The UI uses the Turbo model, one result per request, and a 60–180 second duration range. Keep the GPU service private or protected with an API key; do not expose its credentials in browser code.
-
-**Free-model note:** ACE-Step is open source, but GPU hosting is not automatically free. Until a compatible GPU service is running and ACESTEP_API_URL is configured, the page will explain that generation is unavailable rather than simulate a song.
+The integration uses the Turbo model, one result per request, MP3 output, and a 10–180 second duration range. The public Hugging Face Space runs on ZeroGPU and may be queued, unavailable, or subject to daily usage limits. Free access is not guaranteed to be always-on or unlimited. The generation API reports upstream errors instead of simulating completed audio.
