@@ -1,0 +1,18 @@
+export async function onRequestPost({ request, env }) {
+  try {
+    const base = String(env.ACESTEP_API_URL || '').trim().replace(/\/$/, '');
+    if (!base) return Response.json({ error: 'AI music engine is not connected yet. Configure ACESTEP_API_URL after deploying the free ACE-Step GPU service.' }, { status: 503 });
+    const body = await request.json();
+    const prompt = String(body.prompt || '').trim().slice(0, 1500);
+    const lyrics = String(body.lyrics || '').slice(0, 6000);
+    const duration = Math.min(180, Math.max(60, Number(body.duration) || 90));
+    if (prompt.length < 12) return Response.json({ error: 'Please provide a more detailed music prompt.' }, { status: 400 });
+    const payload = { prompt, lyrics: body.instrumental ? '' : lyrics, task_type: 'text2music', audio_format: 'mp3', audio_duration: duration, model: 'acestep-v15-turbo', inference_steps: 8, batch_size: 1, thinking: true, use_random_seed: true };
+    const headers = { 'Content-Type': 'application/json' };
+    if (env.ACESTEP_API_KEY) headers.Authorization = 'Bearer ' + env.ACESTEP_API_KEY;
+    const upstream = await fetch(base + '/release_task', { method: 'POST', headers, body: JSON.stringify(payload) });
+    const result = await upstream.json().catch(() => ({}));
+    if (!upstream.ok || (result.code && result.code !== 200) || !result.data?.task_id) return Response.json({ error: result.error || 'ACE-Step could not accept the generation request.' }, { status: upstream.status >= 400 ? upstream.status : 502 });
+    return Response.json({ taskId: result.data.task_id, status: 'queued' });
+  } catch (error) { return Response.json({ error: error?.message || 'Could not start music generation.' }, { status: 500 }); }
+}
