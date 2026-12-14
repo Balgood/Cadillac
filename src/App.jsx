@@ -107,18 +107,88 @@ function SwapCoinPicker({ value, onChange, options, open, setOpen }) {
   </div>;
 }
 
-function AudioSpectrum() {
-  const bars = Array.from({ length: 42 }, (_, i) => ({
-    id: i,
-    duration: 0.62 + ((i * 17) % 13) * 0.075,
-    delay: -((i * 11) % 19) * 0.13,
-    height: 12 + ((i * 23) % 29)
-  }));
-  return <div className="audio-spectrum" role="img" aria-label="Animated music equalizer visualizer">
-    <div className="spectrum-label"><span><i /> NOW IN THE MIX</span><small>CLANKTUNE AUDIO</small></div>
-    <div className="spectrum-bars">{bars.map(bar => <i key={bar.id} style={{ '--bar-height': bar.height + '%', '--bar-duration': bar.duration + 's', '--bar-delay': bar.delay + 's' }} />)}</div>
-    <div className="spectrum-footer"><span>FEEL THE FREQUENCY</span><span>BASE · ONCHAIN</span></div>
+function AudioSpectrum({ audioRef }) {
+  const barsRef = useRef([]);
+  useEffect(() => {
+    const audio = audioRef?.current;
+    if (!audio) return undefined;
+    let context, analyser, source, frame = 0, data;
+    let disposed = false;
+    const setup = () => {
+      if (disposed) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!context) {
+          context = new AudioContextClass();
+          analyser = context.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.82;
+          data = new Uint8Array(analyser.frequencyBinCount);
+          source = context.createMediaElementSource(audio);
+          source.connect(analyser);
+          analyser.connect(context.destination);
+        }
+        if (context.state === 'suspended') context.resume();
+        cancelAnimationFrame(frame);
+        const draw = () => {
+          if (disposed) return;
+          analyser.getByteFrequencyData(data);
+          const count = barsRef.current.length;
+          for (let i = 0; i < count; i++) {
+            const bin = Math.min(data.length - 1, Math.floor(Math.pow(i / count, 1.55) * data.length));
+            const energy = data[bin] / 255;
+            const neighbor = data[Math.min(data.length - 1, bin + 1)] / 255;
+            const level = Math.max(0.035, Math.min(1, energy * 0.82 + neighbor * 0.18));
+            const bar = barsRef.current[i];
+            if (bar) {
+              bar.style.transform = 'scaleY(' + (0.08 + level * 0.92) + ')';
+              bar.style.opacity = String(0.35 + level * 0.65);
+            }
+          }
+          frame = requestAnimationFrame(draw);
+        };
+        draw();
+      } catch (error) {
+        console.warn('Audio visualizer could not connect:', error);
+      }
+    };
+    const stop = () => cancelAnimationFrame(frame);
+    audio.addEventListener('play', setup);
+    audio.addEventListener('pause', stop);
+    audio.addEventListener('ended', stop);
+    if (!audio.paused) setup();
+    return () => {
+      disposed = true;
+      stop();
+      audio.removeEventListener('play', setup);
+      audio.removeEventListener('pause', stop);
+      audio.removeEventListener('ended', stop);
+      try { source?.disconnect(); analyser?.disconnect(); context?.close(); } catch {}
+    };
+  }, [audioRef]);
+  return <div className="audio-spectrum is-live" role="img" aria-label="Live audio spectrum synchronized to the playing track">
+    <div className="spectrum-label"><span><i /> LIVE AUDIO SIGNAL</span><small>CLANKTUNE VISUALIZER</small></div>
+    <div className="spectrum-bars">{Array.from({ length: 42 }, (_, i) => <i key={i} ref={el => { barsRef.current[i] = el; }} />)}</div>
+    <div className="spectrum-footer"><span>REAL-TIME FREQUENCY</span><span>SYNCED TO TRACK</span></div>
   </div>;
+}
+function CommandMusicPlayer() {
+  const audioRef = useRef(null);
+  const [playError, setPlayError] = useState('');
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const attempt = audio.play();
+    if (attempt?.catch) attempt.catch(() => setPlayError('Tap Play to start the music — your browser blocked autoplay.'));
+  }, []);
+  return <section className="command-music-player">
+    <div className="command-music-head"><div><span className="eyebrow">CLANKTUNE RADIO / FEATURED TRACK</span><h2>ClankTune on Base.</h2></div><a href="https://x.com/ClankTune" target="_blank" rel="noreferrer">CLANKTUNE <ArrowUpRight size={13}/></a></div>
+    <AudioSpectrum audioRef={audioRef}/>
+    <audio ref={audioRef} className="command-audio-element" src="/audio/clanktune-featured.mp3" controls autoPlay preload="auto" onPlay={() => setPlayError('')} />
+    {playError && <p className="command-music-note">{playError}</p>}
+    <p className="command-music-note">Your featured track · 3:13 · Spectrum reacts to the actual audio.</p>
+  </section>;
 }
 
 function VantaBackground() {
@@ -613,12 +683,7 @@ export default function App() {
     <section className="command-page-main">
       <div className="command-page-intro"><a href="/" className="command-back">← Back to Clanktune</a><div className="eyebrow"><span className="eyebrow-dot"/> CLANKTUNE AGENT / BASE MAINNET</div><h1>Launch<br/><em>Studio.</em></h1><p>Turn your music community into an onchain drop. Set your token identity, connect your wallet, and launch through Clanker on Base.</p><div className="command-trust"><ShieldCheck size={14}/> Your wallet signs every on-chain transaction.</div></div>
       <div className="command-workspace">
-        <section className="command-music-player">
-          <div className="command-music-head"><div><span className="eyebrow">CLANKTUNE RADIO / FEATURED TRACK</span><h2>Soundtrack for your next drop.</h2></div><a href="https://suno.com/song/b60476e8-80e5-4fd3-b251-97ddf031e3de?sh=YexBcBpyE324dQ08" target="_blank" rel="noreferrer">OPEN IN SUNO <ArrowUpRight size={13}/></a></div>
-          <AudioSpectrum/>
-          <div className="command-suno-embed"><iframe title="Clanktune featured Suno track" src="https://suno.com/embed/b60476e8-80e5-4fd3-b251-97ddf031e3de?autoplay=1" loading="eager" allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin"></iframe></div>
-          <p className="command-music-note">Playback starts automatically when supported by your browser. If autoplay is blocked, press Play in the Suno player.</p>
-        </section>
+        <CommandMusicPlayer/>
         <section className="wallet-dashboard">
           <div className="wallet-dash-head"><div><span className="eyebrow">PRIVY EMBEDDED WALLET</span><h2>Your <em>artist wallet.</em></h2></div><button type="button" className="wallet-refresh" disabled={!authenticated || walletBusy} onClick={loadWalletPortfolio}>↻ Refresh</button></div>
           {!authenticated ? <div className="wallet-connect-prompt"><p>Connect your wallet to manage the ETH and tokens behind your next onchain release.</p><button type="button" className="launch-button" onClick={login}>Connect wallet <ArrowUpRight size={14}/></button></div> : <>
