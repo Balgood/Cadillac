@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import NET from 'vanta/dist/vanta.net.min';
 import * as THREE from 'three';
 import { usePrivy, useWallets } from '@privy-io/react-auth';
-import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot, Music, WandSparkles, Download } from 'lucide-react';
 import { Clanker } from 'clanker-sdk/v5';
 import { createPublicClient, createWalletClient, custom, http, formatEther, parseEther, formatUnits, parseUnits, encodeFunctionData, erc20Abi } from 'viem';
 import { base } from 'viem/chains';
@@ -235,6 +235,68 @@ function VantaBackground() {
     return () => effect?.destroy?.();
   }, []);
   return <div className="vanta-layer" ref={containerRef} aria-hidden="true" />;
+}
+
+
+function MusicStudioPage() {
+  const [prompt, setPrompt] = useState('');
+  const [lyrics, setLyrics] = useState('');
+  const [mode, setMode] = useState('simple');
+  const [instrumental, setInstrumental] = useState(false);
+  const [duration, setDuration] = useState('90');
+  const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState('');
+  const [error, setError] = useState('');
+  const [track, setTrack] = useState(null);
+  const [taskId, setTaskId] = useState('');
+  const [progress, setProgress] = useState(0);
+  const pollRef = useRef(null);
+  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+  const generate = async (event) => {
+    event.preventDefault(); setError(''); setTrack(null);
+    if (prompt.trim().length < 12) { setError('Describe the sound in at least 12 characters.'); return; }
+    setBusy(true); setProgress(5); setStage('Sending your brief to the music engine…');
+    try {
+      const response = await fetch('/api/music-generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:prompt.trim(),lyrics:instrumental?'':lyrics.trim(),instrumental,duration:Number(duration),mode}) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'The music engine is not configured yet.');
+      if (!payload.taskId) throw new Error('The music engine did not return a task ID.');
+      setTaskId(payload.taskId); setStage('Composing your track. This can take a few minutes…');
+      pollRef.current = setInterval(async () => {
+        try {
+          const statusResponse = await fetch('/api/music-status', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({taskId:payload.taskId})});
+          const statusPayload = await statusResponse.json().catch(() => ({}));
+          if (!statusResponse.ok) throw new Error(statusPayload.error || 'Could not check generation status.');
+          setProgress(Math.min(92,Math.max(12,Number(statusPayload.progress||0))));
+          if (statusPayload.status === 'succeeded' && statusPayload.audioUrl) {
+            clearInterval(pollRef.current); pollRef.current = null;
+            setTrack({url:statusPayload.audioUrl,title:prompt.trim().split(/[,.!?]/)[0].slice(0,54)||'Untitled track'});
+            setProgress(100); setStage('Your track is ready.'); setBusy(false);
+          } else if (statusPayload.status === 'failed') throw new Error(statusPayload.error || 'Music generation failed.');
+        } catch (pollError) {
+          clearInterval(pollRef.current); pollRef.current = null; setError(pollError.message || 'Generation status check failed.'); setStage('Generation stopped.'); setBusy(false);
+        }
+      },5000);
+    } catch (requestError) { setError(requestError.message || 'Could not start music generation.'); setStage(''); setBusy(false); }
+  };
+  return <main className="site-shell music-studio-page"><VantaBackground/>
+    <header className="nav"><a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a><nav className="nav-links"><a href="/">Home</a><a href="/command">Launch Studio</a><a href="/#market">Discover</a></nav><div className="nav-actions"><a className="launch-button" href="/command">Launch App <ArrowUpRight size={14}/></a></div></header>
+    <section className="music-studio-wrap"><a className="command-back" href="/">← Back to Clanktune</a>
+      <div className="music-studio-heading"><span className="eyebrow"><span className="eyebrow-dot"/> AI MUSIC GENERATION / ACE-STEP</span><h1>Make your next<br/><em>sound.</em></h1><p>Turn a written idea into an original track. Describe the sound, shape the lyrics, and let Clanktune compose.</p></div>
+      <form className="music-create-panel" onSubmit={generate}>
+        <div className="music-mode-tabs"><button type="button" className={mode==='simple'?'active':''} onClick={()=>setMode('simple')}>Simple mode</button><button type="button" className={mode==='custom'?'active':''} onClick={()=>setMode('custom')}>Custom mode</button></div>
+        <label className="music-field"><span>DESCRIBE YOUR SONG</span><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} maxLength={1500} rows={4} placeholder="A euphoric electronic dance track with shimmering synths, deep bass, a memorable melodic hook, and a powerful festival-ready drop…" required/></label>
+        {mode==='custom' && <><label className="music-field"><span>LYRICS <small>OPTIONAL</small></span><textarea value={lyrics} onChange={e=>setLyrics(e.target.value)} maxLength={6000} rows={6} placeholder="[Verse 1]&#10;Write your lyrics here…"/></label><div className="music-options"><label><span>TRACK LENGTH</span><select value={duration} onChange={e=>setDuration(e.target.value)}><option value="60">1 minute</option><option value="90">1.5 minutes</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label><label className="music-check"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/> Instrumental only</label></div></>}
+        {mode==='simple' && <label className="music-check"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/> Instrumental only</label>}
+        <button className="music-generate-button" type="submit" disabled={busy}><WandSparkles size={17}/>{busy?'Creating your track…':'Generate music'}<span>↗</span></button>
+        <p className="music-engine-note">Powered by ACE-Step open-source music generation. Generation availability depends on the connected GPU server.</p>
+        {busy && <div className="music-progress"><div><span>{stage}</span><strong>{progress}%</strong></div><i><b style={{width:progress+'%'}}/></i></div>}
+        {error && <p className="music-error" role="alert">{error}</p>}
+      </form>
+      {track && <section className="music-result-panel"><div className="music-result-title"><div className="music-result-art"><Music size={28}/></div><div><span className="eyebrow">YOUR NEW CREATION</span><h2>{track.title}</h2><p>Generated with ACE-Step · Task {taskId.slice(0,8)}</p></div></div><audio controls preload="metadata" src={track.url}/><a className="music-download" href={track.url} download><Download size={15}/> Download track</a></section>}
+      <div className="music-studio-foot"><span>OPEN MODEL / ORIGINAL CREATIONS</span><span>CLANKTUNE MUSIC LAB</span></div>
+    </section><footer className="footer section-wrap"><a className="brand" href="/"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a><span>BUILT ON BASE <i/> MADE FOR ONCHAIN</span><a href="/command">LAUNCH STUDIO ↑</a></footer>
+  </main>;
 }
 
 export default function App() {
@@ -713,12 +775,14 @@ export default function App() {
     } catch (error) { setSwapError(error?.shortMessage || error?.message || 'Swap failed. Check wallet activity before retrying.'); }
     finally { setSwapBusy(false); }
   };
+  const isMusicStudioPage = (window.location.pathname === '/studio' || window.location.pathname === '/studio/');
+  if (isMusicStudioPage) return <MusicStudioPage />;
   const isCommandPage = (window.location.pathname === '/command' || window.location.pathname === '/command/');
   if (isCommandPage) return <main className="site-shell command-page">
     <VantaBackground />
     <header className="nav">
       <a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clanktune</span></a>
-      <nav className="nav-links command-nav"><a href="/">Home</a><a href="/#market">Discover</a><a href="/#analyze">Analyze</a></nav>
+      <nav className="nav-links command-nav"><a href="/">Home</a><a href="/studio">AI Music</a><a href="/#market">Discover</a><a href="/#analyze">Analyze</a></nav>
       <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button><button className="launch-button" onClick={() => authenticated ? notify('Wallet connected on Base.') : login()} disabled={!privyReady}>{authenticated ? 'Wallet Connected' : 'Connect Wallet'} <ArrowUpRight size={14}/></button></div>
     </header>
     <section className="command-page-main">
@@ -787,7 +851,7 @@ export default function App() {
     <header className="nav">
       <a className="brand" href="#home" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clanktune</span></a>
       <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
-        <a href="/command" onClick={() => setMenuOpen(false)}>Launch Studio</a><a href="#tools" onClick={() => setMenuOpen(false)}>Explore</a><a href="#market" onClick={() => setMenuOpen(false)}>Discover</a><a href="#roadmap" onClick={() => setMenuOpen(false)}>Roadmap</a>
+        <a href="/studio" onClick={() => setMenuOpen(false)}>AI Music</a><a href="/command" onClick={() => setMenuOpen(false)}>Launch Studio</a><a href="#tools" onClick={() => setMenuOpen(false)}>Explore</a><a href="#market" onClick={() => setMenuOpen(false)}>Discover</a><a href="#roadmap" onClick={() => setMenuOpen(false)}>Roadmap</a>
       </nav>
       <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button><button className="launch-button" onClick={() => { window.location.href = '/command'; }} disabled={!privyReady}>{authenticated ? 'Launch App' : 'Launch Agent'} <ArrowUpRight size={14}/></button><button className="icon-button menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
