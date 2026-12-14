@@ -337,3 +337,14 @@ button:active,a.primary-button:active,a.launch-button:active,.secondary-button:a
 .featured-track-embed iframe{display:block;width:100%;height:150px;border:0;border-radius:12px;background:#17131c}
 .featured-track-embed>a{margin:9px 2px 0;font-size:10px;letter-spacing:.035em}
 @media(max-width:600px){.featured-track-heading{align-items:flex-start;flex-direction:column;gap:12px}.featured-track-player{grid-template-columns:76px minmax(0,1fr);gap:12px;padding:11px;border-radius:15px}.featured-track-embed iframe{height:142px}.featured-track-art{border-radius:10px}.featured-track-art span{font-size:7px;left:5px;bottom:5px;padding:4px}}
+
+
+/* Command Studio featured music */
+.command-music-player{width:100%;margin:0 0 22px;padding:20px;border:1px solid rgba(255,255,255,.11);border-radius:20px;background:linear-gradient(135deg,rgba(255,119,48,.11),rgba(255,255,255,.025));box-shadow:0 18px 55px rgba(0,0,0,.18)}
+.command-music-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.command-music-head h2{font-size:clamp(20px,2.5vw,27px);letter-spacing:-.04em;margin:7px 0 0}
+.command-music-head>a{display:inline-flex;align-items:center;gap:6px;color:#ff9b52;text-decoration:none;font-size:10px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+.command-music-player .audio-spectrum{margin:0 0 14px;padding:13px 14px;border:1px solid rgba(255,255,255,.08);border-radius:13px;background:rgba(5,5,8,.56)}
+.command-suno-embed iframe{display:block;width:100%;height:150px;border:0;border-radius:12px;background:#17131c}
+.command-music-note{margin:10px 2px 0;color:#89828f;font-size:10px;line-height:1.6}
+@media(max-width:600px){.command-music-player{padding:13px;border-radius:15px}.command-music-head{align-items:flex-start;flex-direction:column}.command-suno-embed iframe{height:145px}.command-music-player .audio-spectrum{padding:10px}}
