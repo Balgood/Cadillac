@@ -1,8 +1,8 @@
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.ARTWORK_BUCKET || !env.ARTWORK_PUBLIC_URL) {
+    if (!env.IMAGEKIT_PRIVATE_KEY) {
       return Response.json({
-        error: 'Artwork storage is not configured yet. Connect a Cloudflare R2 bucket as ARTWORK_BUCKET and set ARTWORK_PUBLIC_URL.'
+        error: 'ImageKit is not configured yet. Add IMAGEKIT_PRIVATE_KEY as a Cloudflare Pages secret.'
       }, { status: 503 });
     }
 
@@ -18,18 +18,27 @@ export async function onRequestPost({ request, env }) {
       return Response.json({ error: 'Artwork must be 1 MB or smaller.' }, { status: 413 });
     }
 
-    const extension = file.type === 'image/png' ? 'png' : 'jpg';
-    const key = 'token-artwork/' + crypto.randomUUID() + '.' + extension;
-    await env.ARTWORK_BUCKET.put(key, file.stream(), {
-      httpMetadata: {
-        contentType: file.type,
-        cacheControl: 'public, max-age=31536000, immutable'
-      },
-      customMetadata: { source: 'Clanktune token launch artwork' }
+    const uploadForm = new FormData();
+    uploadForm.append('file', file, file.name || 'clanktune-artwork');
+    uploadForm.append('fileName', file.name || 'clanktune-artwork');
+    uploadForm.append('folder', '/clanktune/token-artwork');
+    uploadForm.append('useUniqueFileName', 'true');
+
+    const credentials = btoa(env.IMAGEKIT_PRIVATE_KEY + ':');
+    const uploadResponse = await fetch('https://upload.imagekit.io/api/v1/files/upload', {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + credentials },
+      body: uploadForm
     });
 
-    const baseUrl = String(env.ARTWORK_PUBLIC_URL).replace(/\/+$/, '');
-    return Response.json({ url: baseUrl + '/' + key });
+    const result = await uploadResponse.json().catch(() => ({}));
+    if (!uploadResponse.ok || !result.url) {
+      return Response.json({
+        error: result.message || result.help || 'ImageKit could not upload this artwork.'
+      }, { status: uploadResponse.status >= 400 && uploadResponse.status < 600 ? uploadResponse.status : 502 });
+    }
+
+    return Response.json({ url: result.url });
   } catch (error) {
     return Response.json({ error: error?.message || 'Artwork upload failed.' }, { status: 500 });
   }
