@@ -187,7 +187,6 @@ function CommandMusicPlayer() {
     <AudioSpectrum audioRef={audioRef}/>
     <audio ref={audioRef} className="command-audio-element" src="/audio/clanktune-featured.mp3" controls autoPlay preload="auto" onPlay={() => setPlayError('')} />
     {playError && <p className="command-music-note">{playError}</p>}
-    <p className="command-music-note">Your featured track · 3:13 · Spectrum reacts to the actual audio.</p>
   </section>;
 }
 
