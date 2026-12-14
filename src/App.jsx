@@ -526,6 +526,13 @@ export default function App() {
       const [input, output] = await Promise.all([resolveSwapToken(swapTokenIn), resolveSwapToken(swapTokenOut)]);
       if (input.address === output.address) throw new Error('Choose two different tokens.');
       const amountIn = parseUnits(swapAmount, input.decimals);
+      const inputBalance = input.native
+        ? await basePublicClient.getBalance({ address: walletAddress })
+        : await basePublicClient.readContract({ address: input.address, abi: erc20Abi, functionName: 'balanceOf', args: [walletAddress] });
+      if (inputBalance < amountIn) {
+        const available = formatUnits(inputBalance, input.decimals);
+        throw new Error(`Insufficient ${input.symbol} balance. Available: ${Number(available).toLocaleString('en-US', { maximumFractionDigits: 8 })} ${input.symbol}.`);
+      }
       const fees = [500, 3000, 10000];
       const candidates = await Promise.all(fees.map(async fee => {
         try {
