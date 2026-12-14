@@ -81,6 +81,11 @@ const factoryAbi = [{type:'function',name:'getPool',stateMutability:'view',input
 const quoterAbi = [{type:'function',name:'quoteExactInputSingle',stateMutability:'nonpayable',inputs:[{name:'params',type:'tuple',components:[{name:'tokenIn',type:'address'},{name:'tokenOut',type:'address'},{name:'amountIn',type:'uint256'},{name:'fee',type:'uint24'},{name:'sqrtPriceLimitX96',type:'uint160'}]}],outputs:[{name:'amountOut',type:'uint256'},{name:'sqrtPriceX96After',type:'uint160'},{name:'initializedTicksCrossed',type:'uint32'},{name:'gasEstimate',type:'uint256'}]}];
 const swapRouterAbi = [{type:'function',name:'exactInputSingle',stateMutability:'payable',inputs:[{name:'params',type:'tuple',components:[{name:'tokenIn',type:'address'},{name:'tokenOut',type:'address'},{name:'fee',type:'uint24'},{name:'recipient',type:'address'},{name:'amountIn',type:'uint256'},{name:'amountOutMinimum',type:'uint256'},{name:'sqrtPriceLimitX96',type:'uint160'}]}],outputs:[{name:'amountOut',type:'uint256'}]}];
 const wethAbi = [{type:'function',name:'deposit',stateMutability:'payable',inputs:[],outputs:[]}];
+
+const swapRouterNativeOutAbi = [
+  {type:'function',name:'multicall',stateMutability:'payable',inputs:[{name:'data',type:'bytes[]'}],outputs:[{name:'results',type:'bytes[]'}]},
+  {type:'function',name:'unwrapWETH9',stateMutability:'payable',inputs:[{name:'amountMinimum',type:'uint256'},{name:'recipient',type:'address'}],outputs:[]}
+];
 function scrollTo(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
 function SwapTokenIcon({ type, symbol }) {
@@ -553,10 +558,21 @@ export default function App() {
         const approvalHash = await walletClient.writeContract({ account: walletAddress, chain: base, address: swapInMeta.address, abi: erc20Abi, functionName: 'approve', args: [UNISWAP_V3.router, swapQuote.amountIn] });
         await basePublicClient.waitForTransactionReceipt({ hash: approvalHash });
       }
-      const hash = await walletClient.writeContract({
-        account: walletAddress, chain: base, address: UNISWAP_V3.router, abi: swapRouterAbi, functionName: 'exactInputSingle',
-        args: [{ tokenIn: swapInMeta.address, tokenOut: swapOutMeta.address, fee: swapQuote.fee, recipient: walletAddress, amountIn: swapQuote.amountIn, amountOutMinimum: swapQuote.minOut, sqrtPriceLimitX96: 0n }]
-      });
+      const swapParams = { tokenIn: swapInMeta.address, tokenOut: swapOutMeta.address, fee: swapQuote.fee, recipient: swapOutMeta.native ? UNISWAP_V3.router : walletAddress, amountIn: swapQuote.amountIn, amountOutMinimum: swapQuote.minOut, sqrtPriceLimitX96: 0n };
+      let hash;
+      if (swapOutMeta.native) {
+        const swapCall = encodeFunctionData({ abi: swapRouterAbi, functionName: 'exactInputSingle', args: [swapParams] });
+        const unwrapCall = encodeFunctionData({ abi: swapRouterNativeOutAbi, functionName: 'unwrapWETH9', args: [swapQuote.minOut, walletAddress] });
+        hash = await walletClient.writeContract({
+          account: walletAddress, chain: base, address: UNISWAP_V3.router,
+          abi: swapRouterNativeOutAbi, functionName: 'multicall', args: [[swapCall, unwrapCall]]
+        });
+      } else {
+        hash = await walletClient.writeContract({
+          account: walletAddress, chain: base, address: UNISWAP_V3.router, abi: swapRouterAbi, functionName: 'exactInputSingle',
+          args: [swapParams]
+        });
+      }
       setSwapTx(hash);
       await basePublicClient.waitForTransactionReceipt({ hash });
       setSwapQuote(null); setSwapAmount('');
