@@ -302,3 +302,20 @@ button:active,a.primary-button:active,a.launch-button:active,.secondary-button:a
 }
 .wallet-swap-form form>label:nth-of-type(2){z-index:1}
 .wallet-swap-form form>label:nth-of-type(2) .swap-coin-picker{z-index:1}
+
+
+/* Clanktune animated audio spectrum */
+.audio-spectrum{position:relative;clear:both;margin:25px 0 24px;padding:13px 13px 10px;border:1px solid rgba(255,154,59,.22);border-radius:10px;background:linear-gradient(110deg,rgba(255,138,50,.09),rgba(24,13,8,.72) 55%,rgba(255,177,92,.05));overflow:hidden}
+.spectrum-label,.spectrum-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#b9987b;font:7px 'DM Mono',monospace;letter-spacing:1px}
+.spectrum-label>span{display:flex;align-items:center;gap:7px;color:#ffc080}
+.spectrum-label i{width:6px;height:6px;border-radius:50%;background:#ff8a32;box-shadow:0 0 10px #ff8a32;animation:spectrum-pulse 1.2s ease-in-out infinite}
+.spectrum-label small{font:inherit;color:#80634c}
+.spectrum-bars{height:65px;display:flex;align-items:center;justify-content:center;gap:3px;padding:8px 0 5px}
+.spectrum-bars i{display:block;flex:1;max-width:7px;height:var(--bar-height);min-height:5px;border-radius:5px;background:linear-gradient(180deg,#ffd08e 0%,#ff9a3b 48%,#d94e16 100%);box-shadow:0 0 9px rgba(255,138,50,.28);transform-origin:center;animation:spectrum-dance var(--bar-duration) ease-in-out var(--bar-delay) infinite alternate}
+.spectrum-bars i:nth-child(3n){background:linear-gradient(180deg,#ffe0b6,#ffad52 55%,#e75d1b)}
+.spectrum-bars i:nth-child(4n){opacity:.72}
+.spectrum-footer{padding-top:7px;border-top:1px solid rgba(255,177,92,.1);font-size:6px;color:#806b58}
+@keyframes spectrum-dance{0%{transform:scaleY(.18);filter:brightness(.75)}35%{transform:scaleY(.55)}70%{transform:scaleY(1.18);filter:brightness(1.25)}100%{transform:scaleY(.32)}}
+@keyframes spectrum-pulse{0%,100%{opacity:.5;box-shadow:0 0 4px #ff8a32}50%{opacity:1;box-shadow:0 0 12px #ff8a32}}
+@media(max-width:760px){.audio-spectrum{margin:21px 0 22px;padding:11px 10px}.spectrum-bars{height:56px;gap:2px}.spectrum-bars i{max-width:6px}}
+@media(prefers-reduced-motion:reduce){.spectrum-bars i,.spectrum-label i{animation:none}.spectrum-bars i{transform:scaleY(.55)}}
