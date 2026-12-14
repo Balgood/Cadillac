@@ -73,8 +73,8 @@ The /studio page provides a Clanktune interface for original text-to-music gener
 Configure these Cloudflare Pages secrets/variables after deploying the GPU service:
 
 - ACESTEP_API_URL — base URL of your reachable ACE-Step API service, without a trailing slash.
-- ACESTEP_API_KEY — optional, only if API-key authentication is enabled on that service.
+- ACESTEP_API_KEY — optional, only if API-key authentication is enabled on that service.\n- MUSIC_KV — create a Cloudflare KV namespace and bind it to this Pages project with the binding name MUSIC_KV. It stores hashed network-address counters for a soft limit of 3 generations per day.
 
-The service must expose ACE-Step POST /release_task and POST /query_result endpoints. The UI uses the Turbo model, one result per request, and a 60–180 second duration range. Keep the GPU service private or protected with an API key; do not expose its credentials in browser code.
+The service must expose ACE-Step POST /release_task and POST /query_result endpoints. The API enforces a soft daily cap of 3 generation requests per network address using the MUSIC_KV binding; Cloudflare KV is eventually consistent, so this is an abuse-control limit rather than a billing-grade quota. The UI uses the Turbo model, one result per request, and a 60–180 second duration range. Keep the GPU service private or protected with an API key; do not expose its credentials in browser code.
 
 **Free-model note:** ACE-Step is open source, but GPU hosting is not automatically free. Until a compatible GPU service is running and ACESTEP_API_URL is configured, the page will explain that generation is unavailable rather than simulate a song.
