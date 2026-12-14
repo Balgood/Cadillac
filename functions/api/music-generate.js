@@ -1,7 +1,7 @@
 export async function onRequestPost({ request, env }) {
   try {
     const base = String(env.ACESTEP_API_URL || '').trim().replace(/\/$/, '');
-    if (!base) return Response.json({ error: 'AI music engine is not connected yet. Configure ACESTEP_API_URL after deploying the free ACE-Step GPU service.' }, { status: 503 });
+    if (!base) return Response.json({ error: 'AI music engine is not connected yet. Deploy a compatible ACE-Step GPU service, then set ACESTEP_API_URL in Cloudflare Pages settings.' }, { status: 503 });
     if (!env.MUSIC_KV) return Response.json({ error: 'Free generation quota is not configured yet. Bind a Cloudflare KV namespace named MUSIC_KV.' }, { status: 503 });
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
