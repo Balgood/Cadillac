@@ -358,3 +358,16 @@ button:active,a.primary-button:active,a.launch-button:active,.secondary-button:a
 /* Homepage Command Centre music player */
 .home-music-player{width:100%;margin:15px 0 18px;position:relative;z-index:1}.home-music-player .audio-spectrum{margin:0 0 9px;padding:9px 10px;background:rgba(8,6,5,.72);border-color:rgba(255,154,59,.24)}.home-music-player .spectrum-bars{height:48px}.audio-spectrum.is-live .spectrum-bars i{animation:none!important}.home-music-player .command-audio-element{height:36px;margin-top:0}.home-music-player .command-music-note{font-size:9px;margin:7px 0 0}
 @media(max-width:760px){.home-music-player{margin:12px 0 15px}.home-music-player .audio-spectrum{margin-bottom:8px}.home-music-player .spectrum-bars{height:42px}}
+
+
+/* Token artwork picker */
+.artwork-upload-field{display:grid;gap:8px}
+.artwork-upload-field>label:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.artwork-upload-control{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.artwork-upload-preview{width:58px;height:58px;object-fit:cover;border:1px solid rgba(255,173,92,.35);border-radius:9px;background:#17100b}
+.artwork-pick-button{position:relative;display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;padding:0 14px;border:1px solid rgba(255,173,92,.35);border-radius:7px;background:rgba(255,145,54,.09);color:#ffc080!important;font-size:10px!important;font-weight:700;cursor:pointer;overflow:hidden}
+.artwork-pick-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.artwork-pick-button:has(input:disabled){opacity:.55;cursor:wait}
+.artwork-upload-done{color:#9dd9ad;font:8px 'DM Mono',monospace;letter-spacing:.8px}
+.artwork-url-fallback{margin-top:2px}
+@media(max-width:600px){.artwork-upload-preview{width:52px;height:52px}.artwork-pick-button{flex:1}}
