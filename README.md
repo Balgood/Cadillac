@@ -18,7 +18,7 @@ Some interface sections (including native swap, claim tracking, and command-agen
 - Privy authentication and embedded wallets
 - viem
 - Clanker SDK
-- Cloudflare Pages Functions for token discovery and Base address analysis
+- Cloudflare Pages Functions for token discovery, Base address analysis, and secure artwork uploads
 
 ## Development
 
@@ -44,22 +44,23 @@ Cloudflare Pages settings:
 The Pages Functions in `functions/api/` provide:
 - `GET /api/tokens` — token discovery/search backed by Clanker.
 - `POST /api/analyze` — Base address and contract analysis.
+- `POST /api/upload-image` — secure token artwork upload to ImageKit.
+
+## ImageKit artwork uploads
+
+The Launch Token gallery picker uploads selected JPG or PNG artwork to ImageKit through a server-side Cloudflare Pages Function. The ImageKit private key is never exposed to the browser.
+
+One-time setup:
+
+1. Open the Cloudflare Pages project `cadillac-5dv`.
+2. Go to **Settings → Variables and Secrets**.
+3. Add a secret named `IMAGEKIT_PRIVATE_KEY` and paste the Private Key from ImageKit.
+4. Save the setting and redeploy the Pages project.
+
+The ImageKit Public Key and URL Endpoint are not required by this server-side upload endpoint. Do not put the Private Key in frontend code, GitHub, or chat.
+
+The upload endpoint accepts JPG and PNG files up to 1 MB and returns the resulting public ImageKit URL for token metadata.
 
 ## Safety notes
 
 On-chain launches and other wallet actions are consequential and may spend funds or create irreversible transactions. Always verify the selected network, token details, fees, transaction simulation, and wallet prompt before signing. Never share a seed phrase or private key with the app or anyone else.
-
-
-## Token artwork uploads (Cloudflare R2)
-
-The Launch Token gallery picker stores selected artwork in Cloudflare R2. No Pinata account or client-side storage token is required.
-
-One-time Cloudflare Pages setup:
-
-1. Create an R2 bucket, for example `clanktune-artwork`.
-2. Enable public access for the bucket using an R2 public development URL or, preferably, a custom domain.
-3. In Pages → `cadillac-5dv` → Settings → Bindings, add an R2 bucket binding named `ARTWORK_BUCKET` and select the bucket.
-4. In Settings → Variables and Secrets, add `ARTWORK_PUBLIC_URL` with the public base URL only (no trailing slash), for example `https://artwork.example.com`.
-5. Redeploy the Pages project so the Function receives the binding and variable.
-
-The upload endpoint accepts JPG and PNG files up to 1 MB and returns a public HTTPS URL for the token metadata. Keep the R2 bucket public-read only for artwork delivery; uploads are performed by the server-side Pages Function.
