@@ -319,3 +319,5 @@ button:active,a.primary-button:active,a.launch-button:active,.secondary-button:a
 @keyframes spectrum-pulse{0%,100%{opacity:.5;box-shadow:0 0 4px #ff8a32}50%{opacity:1;box-shadow:0 0 12px #ff8a32}}
 @media(max-width:760px){.audio-spectrum{margin:21px 0 22px;padding:11px 10px}.spectrum-bars{height:56px;gap:2px}.spectrum-bars i{max-width:6px}}
 @media(prefers-reduced-motion:reduce){.spectrum-bars i,.spectrum-label i{animation:none}.spectrum-bars i{transform:scaleY(.55)}}
+
+.footer-social{color:#f2a45a;text-decoration:none;font:800 9px Inter,system-ui,sans-serif;letter-spacing:.7px;white-space:nowrap}.footer-social:hover{color:#fff;text-decoration:underline}
