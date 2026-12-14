@@ -1,9 +1,16 @@
 const DEFAULT_ACESTEP_URL = 'https://ace-music-ace-step-v1-5.hf.space';
 
+async function readUpstream(response) {
+  const raw = await response.text().catch(() => '');
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch {}
+  return { raw, data };
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     const base = String(env.ACESTEP_API_URL || DEFAULT_ACESTEP_URL).trim().replace(/\/$/, '');
-    if (!env.MUSIC_KV) return Response.json({ error: 'Free generation quota is not configured yet. Bind a Cloudflare KV namespace named MUSIC_KV.' }, { status: 503 });
+    if (!env.MUSIC_KV) return Response.json({ error: 'Free generation quota is not configured yet. Bind the MUSIC_KV namespace in Cloudflare Pages.' }, { status: 503 });
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
     const ipKey = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -29,11 +36,18 @@ export async function onRequestPost({ request, env }) {
     };
     const headers = { 'Content-Type': 'application/json' };
     if (env.ACESTEP_API_KEY) headers.Authorization = 'Bearer ' + env.ACESTEP_API_KEY;
-    const upstream = await fetch(base + '/v1/music/generate', { method: 'POST', headers, body: JSON.stringify(payload) });
-    const result = await upstream.json().catch(() => ({}));
-    if (!upstream.ok || !result.job_id) return Response.json({ error: result.detail || result.error || 'ACE-Step could not accept the generation request.' }, { status: upstream.status >= 400 ? upstream.status : 502 });
+    const endpoint = base + '/v1/music/generate';
+    const upstream = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(payload) });
+    const { raw, data } = await readUpstream(upstream);
+    if (!upstream.ok || !data.job_id) {
+      const detail = data.detail || data.error || raw.slice(0, 500) || 'No response body';
+      return Response.json({
+        error: 'ACE-Step generation endpoint returned HTTP ' + upstream.status + '. ' + String(detail),
+        diagnostic: { endpoint, method: 'POST', upstreamStatus: upstream.status }
+      }, { status: 502 });
+    }
     await env.MUSIC_KV.put(quotaKey, String(used + 1), { expirationTtl: 172800 });
-    return Response.json({ taskId: result.job_id, status: result.status || 'queued', queuePosition: result.queue_position ?? null, remainingToday: 2 - used });
+    return Response.json({ taskId: data.job_id, status: data.status || 'queued', queuePosition: data.queue_position ?? null, remainingToday: 2 - used });
   } catch (error) {
     return Response.json({ error: error?.message || 'Could not start music generation.' }, { status: 500 });
   }
