@@ -244,6 +244,10 @@ function MusicStudioPage() {
   const [mode, setMode] = useState('simple');
   const [instrumental, setInstrumental] = useState(false);
   const [duration, setDuration] = useState('90');
+  const [genre, setGenre] = useState('Electronic');
+  const [mood, setMood] = useState('Energetic');
+  const [vocalStyle, setVocalStyle] = useState('Auto');
+  const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('clanktune-music-library') || '[]'); } catch { return []; } });
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState('');
   const [error, setError] = useState('');
@@ -251,13 +255,14 @@ function MusicStudioPage() {
   const [taskId, setTaskId] = useState('');
   const [progress, setProgress] = useState(0);
   const pollRef = useRef(null);
+  useEffect(() => { try { localStorage.setItem('clanktune-music-library', JSON.stringify(history.slice(0, 12))); } catch {} }, [history]);
   useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
   const generate = async (event) => {
     event.preventDefault(); setError(''); setTrack(null);
     if (prompt.trim().length < 12) { setError('Describe the sound in at least 12 characters.'); return; }
     setBusy(true); setProgress(5); setStage('Sending your brief to the music engine…');
     try {
-      const response = await fetch('/api/music-generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:prompt.trim(),lyrics:instrumental?'':lyrics.trim(),instrumental,duration:Number(duration),mode}) });
+      const response = await fetch('/api/music-generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:[prompt.trim(), mode==='custom' ? `Genre: ${genre}. Mood: ${mood}. Vocal style: ${vocalStyle}.` : ''].filter(Boolean).join(' '),lyrics:instrumental?'':lyrics.trim(),instrumental,duration:Number(duration),mode}) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'The music engine is not configured yet.');
       if (!payload.taskId) throw new Error('The music engine did not return a task ID.');
@@ -270,7 +275,9 @@ function MusicStudioPage() {
           setProgress(Math.min(92,Math.max(12,Number(statusPayload.progress||0))));
           if (statusPayload.status === 'succeeded' && statusPayload.audioUrl) {
             clearInterval(pollRef.current); pollRef.current = null;
-            setTrack({url:statusPayload.audioUrl,title:prompt.trim().split(/[,.!?]/)[0].slice(0,54)||'Untitled track'});
+            const completedTrack = {url:statusPayload.audioUrl,title:prompt.trim().split(/[,.!?]/)[0].slice(0,54)||'Untitled track',prompt:prompt.trim(),createdAt:new Date().toISOString(),taskId:payload.taskId};
+            setTrack(completedTrack);
+            setHistory(current => [completedTrack,...current.filter(item=>item.taskId!==payload.taskId)].slice(0,12));
             setProgress(100); setStage('Your track is ready.'); setBusy(false);
           } else if (statusPayload.status === 'failed') throw new Error(statusPayload.error || 'Music generation failed.');
         } catch (pollError) {
@@ -286,7 +293,7 @@ function MusicStudioPage() {
       <form className="music-create-panel" onSubmit={generate}>
         <div className="music-mode-tabs"><button type="button" className={mode==='simple'?'active':''} onClick={()=>setMode('simple')}>Simple mode</button><button type="button" className={mode==='custom'?'active':''} onClick={()=>setMode('custom')}>Custom mode</button></div>
         <label className="music-field"><span>DESCRIBE YOUR SONG</span><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} maxLength={1500} rows={4} placeholder="A euphoric electronic dance track with shimmering synths, deep bass, a memorable melodic hook, and a powerful festival-ready drop…" required/></label>
-        {mode==='custom' && <><label className="music-field"><span>LYRICS <small>OPTIONAL</small></span><textarea value={lyrics} onChange={e=>setLyrics(e.target.value)} maxLength={6000} rows={6} placeholder="[Verse 1]&#10;Write your lyrics here…"/></label><div className="music-options"><label><span>TRACK LENGTH</span><select value={duration} onChange={e=>setDuration(e.target.value)}><option value="60">1 minute</option><option value="90">1.5 minutes</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label><label className="music-check"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/> Instrumental only</label></div></>}
+        {mode==='custom' && <><div className="music-options music-style-options"><label><span>GENRE</span><select value={genre} onChange={e=>setGenre(e.target.value)}><option>Electronic</option><option>Pop</option><option>Hip-hop</option><option>R&B</option><option>Rock</option><option>House</option><option>Techno</option><option>Ambient</option><option>Cinematic</option><option>Lo-fi</option><option>Orchestral</option></select></label><label><span>MOOD</span><select value={mood} onChange={e=>setMood(e.target.value)}><option>Energetic</option><option>Emotional</option><option>Dreamy</option><option>Dark</option><option>Uplifting</option><option>Chill</option><option>Epic</option><option>Melancholic</option></select></label><label><span>VOCAL STYLE</span><select value={vocalStyle} onChange={e=>setVocalStyle(e.target.value)}><option>Auto</option><option>Male vocals</option><option>Female vocals</option><option>Duet</option><option>Choir</option><option>Instrumental</option></select></label></div><label className="music-field"><span>LYRICS <small>OPTIONAL</small></span><textarea value={lyrics} onChange={e=>setLyrics(e.target.value)} maxLength={6000} rows={6} placeholder="[Verse 1]&#10;Write your lyrics here…"/></label><div className="music-options"><label><span>TRACK LENGTH</span><select value={duration} onChange={e=>setDuration(e.target.value)}><option value="60">1 minute</option><option value="90">1.5 minutes</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label><label className="music-check"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/> Instrumental only</label></div></> }
         {mode==='simple' && <label className="music-check"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/> Instrumental only</label>}
         <button className="music-generate-button" type="submit" disabled={busy}><WandSparkles size={17}/>{busy?'Creating your track…':'Generate music'}<span>↗</span></button>
         <p className="music-engine-note">Powered by ACE-Step open-source music generation. Generation availability depends on the connected GPU server.</p>
@@ -294,6 +301,7 @@ function MusicStudioPage() {
         {error && <p className="music-error" role="alert">{error}</p>}
       </form>
       {track && <section className="music-result-panel"><div className="music-result-title"><div className="music-result-art"><Music size={28}/></div><div><span className="eyebrow">YOUR NEW CREATION</span><h2>{track.title}</h2><p>Generated with ACE-Step · Task {taskId.slice(0,8)}</p></div></div><audio controls preload="metadata" src={track.url}/><a className="music-download" href={track.url} download><Download size={15}/> Download track</a></section>}
+      {history.length>0 && <section className="music-library"><div className="music-library-head"><div><span className="eyebrow">YOUR WORKSPACE</span><h2>Recent creations</h2></div><span>{history.length} saved locally</span></div><div className="music-library-list">{history.map((item,index)=><article className="music-library-item" key={item.taskId||item.url+index}><div className="music-library-icon"><Music size={17}/></div><div className="music-library-meta"><strong>{item.title}</strong><small>{new Date(item.createdAt).toLocaleDateString()} · {item.prompt}</small></div><audio controls preload="none" src={item.url}/><a href={item.url} download aria-label={`Download ${item.title}`}><Download size={15}/></a></article>)}</div><button type="button" className="music-library-clear" onClick={()=>{if(window.confirm('Clear your locally saved music list?'))setHistory([]);}}>Clear library</button></section>}
       <div className="music-studio-foot"><span>OPEN MODEL / ORIGINAL CREATIONS</span><span>CLANKTUNE MUSIC LAB</span></div>
     </section><footer className="footer section-wrap"><a className="brand" href="/"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a><span>BUILT ON BASE <i/> MADE FOR ONCHAIN</span><a href="/command">LAUNCH STUDIO ↑</a></footer>
   </main>;
