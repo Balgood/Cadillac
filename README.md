@@ -75,3 +75,8 @@ The default upstream is https://ace-music-ace-step-v1-5.hf.space. Set ACESTEP_AP
 Bind a Cloudflare KV namespace to this Pages project with the binding name MUSIC_KV. It stores hashed network-address counters for a soft limit of 3 generation requests per day per network address. Cloudflare KV is eventually consistent, so this is an abuse-control limit rather than a billing-grade quota.
 
 The integration uses the Turbo model, one result per request, MP3 output, and a 10–180 second duration range. The public Hugging Face Space runs on ZeroGPU and may be queued, unavailable, or subject to daily usage limits. Free access is not guaranteed to be always-on or unlimited. The generation API reports upstream errors instead of simulating completed audio.
+
+
+### Cloudflare Pages binding
+
+The AI Music Studio requires a Cloudflare Pages Functions KV namespace binding with the variable name `MUSIC_KV`. Bind it to the `MUSIC_KV` namespace in the Pages project settings, then redeploy the project.
