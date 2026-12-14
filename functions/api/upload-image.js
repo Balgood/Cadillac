@@ -1,7 +1,9 @@
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.PINATA_JWT) {
-      return Response.json({ error: 'Artwork upload is not configured yet. Add PINATA_JWT to Cloudflare Pages environment secrets.' }, { status: 503 });
+    if (!env.ARTWORK_BUCKET || !env.ARTWORK_PUBLIC_URL) {
+      return Response.json({
+        error: 'Artwork storage is not configured yet. Connect a Cloudflare R2 bucket as ARTWORK_BUCKET and set ARTWORK_PUBLIC_URL.'
+      }, { status: 503 });
     }
 
     const form = await request.formData();
@@ -16,22 +18,18 @@ export async function onRequestPost({ request, env }) {
       return Response.json({ error: 'Artwork must be 1 MB or smaller.' }, { status: 413 });
     }
 
-    const upload = new FormData();
-    upload.append('file', file, file.name || 'clanktune-token-artwork');
-    upload.append('network', 'public');
-
-    const response = await fetch('https://uploads.pinata.cloud/v3/files', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + env.PINATA_JWT },
-      body: upload
+    const extension = file.type === 'image/png' ? 'png' : 'jpg';
+    const key = 'token-artwork/' + crypto.randomUUID() + '.' + extension;
+    await env.ARTWORK_BUCKET.put(key, file.stream(), {
+      httpMetadata: {
+        contentType: file.type,
+        cacheControl: 'public, max-age=31536000, immutable'
+      },
+      customMetadata: { source: 'Clanktune token launch artwork' }
     });
-    const result = await response.json().catch(() => ({}));
-    const cid = result?.data?.cid || result?.cid;
-    if (!response.ok || !cid) {
-      return Response.json({ error: result?.error?.details || result?.message || 'Could not upload artwork to IPFS.' }, { status: 502 });
-    }
 
-    return Response.json({ url: 'ipfs://' + cid });
+    const baseUrl = String(env.ARTWORK_PUBLIC_URL).replace(/\/+$/, '');
+    return Response.json({ url: baseUrl + '/' + key });
   } catch (error) {
     return Response.json({ error: error?.message || 'Artwork upload failed.' }, { status: 500 });
   }
