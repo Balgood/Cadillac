@@ -262,7 +262,7 @@ function MusicStudioPage() {
     if (prompt.trim().length < 12) { setError('Describe the sound in at least 12 characters.'); return; }
     setBusy(true); setProgress(5); setStage('Sending your brief to the music engine…');
     try {
-      const response = await fetch('/api/music-generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:[prompt.trim(), mode==='custom' ? `Genre: ${genre}. Mood: ${mood}. Vocal style: ${vocalStyle}.` : ''].filter(Boolean).join(' '),lyrics:instrumental?'':lyrics.trim(),instrumental,duration:Number(duration),mode}) });
+      const response = await fetch('/api/music-generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:[prompt.trim(), mode==='custom' ? `Genre: ${genre}. Mood: ${mood}. Vocal style: ${vocalStyle}.` : ''].filter(Boolean).join(' '),lyrics:(instrumental || vocalStyle==='Instrumental')?'':lyrics.trim(),instrumental:instrumental || vocalStyle==='Instrumental',duration:Number(duration),mode}) });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'The music engine is not configured yet.');
       if (!payload.taskId) throw new Error('The music engine did not return a task ID.');
