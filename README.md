@@ -64,3 +64,17 @@ The upload endpoint accepts JPG and PNG files up to 1 MB and returns the resulti
 ## Safety notes
 
 On-chain launches and other wallet actions are consequential and may spend funds or create irreversible transactions. Always verify the selected network, token details, fees, transaction simulation, and wallet prompt before signing. Never share a seed phrase or private key with the app or anyone else.
+
+
+## AI Music Studio (ACE-Step)
+
+The /studio page provides a Clanktune interface for original text-to-music generation. The model runs separately from Cloudflare Pages; Pages Functions proxy requests so the GPU service secret stays server-side.
+
+Configure these Cloudflare Pages secrets/variables after deploying the GPU service:
+
+- ACESTEP_API_URL — base URL of your reachable ACE-Step API service, without a trailing slash.
+- ACESTEP_API_KEY — optional, only if API-key authentication is enabled on that service.
+
+The service must expose ACE-Step POST /release_task and POST /query_result endpoints. The UI uses the Turbo model, one result per request, and a 60–180 second duration range. Keep the GPU service private or protected with an API key; do not expose its credentials in browser code.
+
+**Free-model note:** ACE-Step is open source, but GPU hosting is not automatically free. Until a compatible GPU service is running and ACESTEP_API_URL is configured, the page will explain that generation is unavailable rather than simulate a song.
