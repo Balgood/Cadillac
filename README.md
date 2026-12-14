@@ -48,3 +48,18 @@ The Pages Functions in `functions/api/` provide:
 ## Safety notes
 
 On-chain launches and other wallet actions are consequential and may spend funds or create irreversible transactions. Always verify the selected network, token details, fees, transaction simulation, and wallet prompt before signing. Never share a seed phrase or private key with the app or anyone else.
+
+
+## Token artwork uploads (Cloudflare R2)
+
+The Launch Token gallery picker stores selected artwork in Cloudflare R2. No Pinata account or client-side storage token is required.
+
+One-time Cloudflare Pages setup:
+
+1. Create an R2 bucket, for example `clanktune-artwork`.
+2. Enable public access for the bucket using an R2 public development URL or, preferably, a custom domain.
+3. In Pages → `cadillac-5dv` → Settings → Bindings, add an R2 bucket binding named `ARTWORK_BUCKET` and select the bucket.
+4. In Settings → Variables and Secrets, add `ARTWORK_PUBLIC_URL` with the public base URL only (no trailing slash), for example `https://artwork.example.com`.
+5. Redeploy the Pages project so the Function receives the binding and variable.
+
+The upload endpoint accepts JPG and PNG files up to 1 MB and returns a public HTTPS URL for the token metadata. Keep the R2 bucket public-read only for artwork delivery; uploads are performed by the server-side Pages Function.
