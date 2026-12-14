@@ -354,3 +354,7 @@ button:active,a.primary-button:active,a.launch-button:active,.secondary-button:a
 .audio-spectrum.is-live .spectrum-bars{align-items:center;height:76px}
 .audio-spectrum.is-live .spectrum-bars i{height:100%;transform:scaleY(.08);transform-origin:center;border-radius:8px;transition:opacity .06s linear;will-change:transform,opacity}
 .command-audio-element{display:block;width:100%;height:42px;margin-top:14px;accent-color:#ff9a3b}
+
+/* Homepage Command Centre music player */
+.home-music-player{width:100%;margin:15px 0 18px;position:relative;z-index:1}.home-music-player .audio-spectrum{margin:0 0 9px;padding:9px 10px;background:rgba(8,6,5,.72);border-color:rgba(255,154,59,.24)}.home-music-player .spectrum-bars{height:48px}.audio-spectrum.is-live .spectrum-bars i{animation:none!important}.home-music-player .command-audio-element{height:36px;margin-top:0}.home-music-player .command-music-note{font-size:9px;margin:7px 0 0}
+@media(max-width:760px){.home-music-player{margin:12px 0 15px}.home-music-player .audio-spectrum{margin-bottom:8px}.home-music-player .spectrum-bars{height:42px}}
