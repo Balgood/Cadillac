@@ -1,13 +1,13 @@
-# Cranked
+# Clanktune
 
-Cranked is a browser-based on-chain wallet workspace for Base, with token discovery, address analysis, and guided token-launch flows.
+Clanktune is an onchain music launchpad on Base. It brings music communities, token discovery, wallet tools, and creator-led token launches into one place.
 
 ## Current capabilities
 
 - **Discover:** browse and search Clanker tokens on Base (chain ID 8453), including token and market information returned by the Clanker API.
 - **Analyze:** inspect a Base wallet or contract address, ETH balance, and standard ERC-20 token metadata where available.
 - **Wallet connection:** authenticate and connect through Privy. The app supports Base and Robinhood Chain (chain ID 4663).
-- **Token launches:** prepare and simulate launches through the supported Clanker and Pons V2 integrations. A launch requires a connected wallet, network checks, simulation, and explicit wallet approval. Pons launches also depend on the factory being enabled and the wallet being allowlisted.
+- **Token launches:** launch tokens through Clanker V5 on Base. A launch requires a connected wallet and explicit wallet approval.
 
 Some interface sections (including native swap, claim tracking, and command-agent actions) are marked as coming soon and should not be treated as available production features.
 
