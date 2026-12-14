@@ -1,6 +1,16 @@
 const DEFAULT_ACESTEP_URL = 'https://ace-music-ace-step-v1-5.hf.space';
 
-async function readUpstream(response) {
+function errorText(value) {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') {
+    const nested = value.message || value.detail || value.error || value.msg;
+    if (nested) return errorText(nested);
+    try { return JSON.stringify(value); } catch {}
+  }
+  return '';
+}
+
+async function readJson(response) {
   const raw = await response.text().catch(() => '');
   let data = {};
   try { data = raw ? JSON.parse(raw) : {}; } catch {}
@@ -23,31 +33,42 @@ export async function onRequestPost({ request, env }) {
     const duration = Math.min(180, Math.max(10, Number(body.duration) || 90));
     if (prompt.length < 12) return Response.json({ error: 'Please provide a more detailed music prompt.' }, { status: 400 });
     const payload = {
-      caption: prompt,
-      lyrics: body.instrumental ? '[Instrumental]' : lyrics,
-      task_type: 'text2music',
-      audio_format: 'mp3',
-      audio_duration: duration,
-      model: 'acestep-v15-turbo',
-      inference_steps: 8,
-      batch_size: 1,
-      thinking: true,
-      use_random_seed: true
+      caption: prompt, prompt, lyrics: body.instrumental ? '[Instrumental]' : lyrics,
+      task_type: 'text2music', audio_format: 'mp3', audio_duration: duration,
+      model: 'acestep-v15-turbo', inference_steps: 8, batch_size: 1,
+      thinking: true, use_random_seed: true
     };
     const headers = { 'Content-Type': 'application/json' };
     if (env.ACESTEP_API_KEY) headers.Authorization = 'Bearer ' + env.ACESTEP_API_KEY;
-    const endpoint = base + '/v1/music/generate';
-    const upstream = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(payload) });
-    const { raw, data } = await readUpstream(upstream);
-    if (!upstream.ok || !data.job_id) {
-      const detail = data.detail || data.error || raw.slice(0, 500) || 'No response body';
-      return Response.json({
-        error: 'ACE-Step generation endpoint returned HTTP ' + upstream.status + '. ' + String(detail),
-        diagnostic: { endpoint, method: 'POST', upstreamStatus: upstream.status }
-      }, { status: 502 });
+
+    let upstream = await fetch(base + '/v1/music/generate', { method: 'POST', headers, body: JSON.stringify(payload) });
+    let parsed = await readJson(upstream);
+    let taskId = parsed.data.job_id || parsed.data.data?.job_id;
+    let status = parsed.data.status || parsed.data.data?.status || 'queued';
+    let legacy = false;
+
+    // Some ACE-Step Space deployments expose the native API rather than the newer /v1/music routes.
+    if (upstream.status === 405 || (upstream.ok && !taskId)) {
+      upstream = await fetch(base + '/release_task', { method: 'POST', headers, body: JSON.stringify(payload) });
+      parsed = await readJson(upstream);
+      const envelope = parsed.data;
+      const result = envelope.data || envelope;
+      taskId = result.task_id || result.taskId;
+      status = result.status ?? 'queued';
+      legacy = true;
+    }
+
+    if (!upstream.ok || !taskId) {
+      const detail = errorText(parsed.data.detail || parsed.data.error || parsed.data.message || parsed.data.data?.error) || parsed.raw.slice(0, 500) || 'No response body';
+      return Response.json({ error: 'ACE-Step rejected the request (HTTP ' + upstream.status + '): ' + detail }, { status: 502 });
     }
     await env.MUSIC_KV.put(quotaKey, String(used + 1), { expirationTtl: 172800 });
-    return Response.json({ taskId: data.job_id, status: data.status || 'queued', queuePosition: data.queue_position ?? null, remainingToday: 2 - used });
+    return Response.json({
+      taskId: (legacy ? 'legacy:' : '') + taskId,
+      status: typeof status === 'number' ? (status === 1 ? 'succeeded' : 'queued') : status,
+      queuePosition: parsed.data.queue_position ?? parsed.data.data?.queue_position ?? null,
+      remainingToday: 2 - used
+    });
   } catch (error) {
     return Response.json({ error: error?.message || 'Could not start music generation.' }, { status: 500 });
   }
