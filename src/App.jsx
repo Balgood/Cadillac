@@ -238,6 +238,17 @@ function VantaBackground() {
 }
 
 
+function musicErrorText(value, fallback) {
+  if (typeof value === 'string' && value.trim()) return value;
+  if (Array.isArray(value)) return value.map(item => musicErrorText(item, '')).filter(Boolean).join(' · ') || fallback;
+  if (value && typeof value === 'object') {
+    const detail = value.message || value.detail || value.error || value.msg;
+    if (detail) return musicErrorText(detail, fallback);
+    try { return JSON.stringify(value); } catch {}
+  }
+  return fallback;
+}
+
 function MusicStudioPage() {
   const [prompt, setPrompt] = useState('');
   const [lyrics, setLyrics] = useState('');
@@ -264,14 +275,14 @@ function MusicStudioPage() {
     try {
       const response = await fetch('/api/music-generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:[prompt.trim(), mode==='custom' ? `Genre: ${genre}. Mood: ${mood}. Vocal style: ${vocalStyle}.` : ''].filter(Boolean).join(' '),lyrics:(instrumental || vocalStyle==='Instrumental')?'':lyrics.trim(),instrumental:instrumental || vocalStyle==='Instrumental',duration:Number(duration),mode}) });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'The music engine is not configured yet.');
+      if (!response.ok) throw new Error(musicErrorText(payload.error, 'The music engine is not configured yet.'));
       if (!payload.taskId) throw new Error('The music engine did not return a task ID.');
       setTaskId(payload.taskId); setStage('Composing your track. This can take a few minutes…');
       pollRef.current = setInterval(async () => {
         try {
           const statusResponse = await fetch('/api/music-status', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({taskId:payload.taskId})});
           const statusPayload = await statusResponse.json().catch(() => ({}));
-          if (!statusResponse.ok) throw new Error(statusPayload.error || 'Could not check generation status.');
+          if (!statusResponse.ok) throw new Error(musicErrorText(statusPayload.error, 'Could not check generation status.'));
           setProgress(Math.min(92,Math.max(12,Number(statusPayload.progress||0))));
           if (statusPayload.status === 'succeeded' && statusPayload.audioUrl) {
             clearInterval(pollRef.current); pollRef.current = null;
@@ -279,12 +290,12 @@ function MusicStudioPage() {
             setTrack(completedTrack);
             setHistory(current => [completedTrack,...current.filter(item=>item.taskId!==payload.taskId)].slice(0,12));
             setProgress(100); setStage('Your track is ready.'); setBusy(false);
-          } else if (statusPayload.status === 'failed') throw new Error(statusPayload.error || 'Music generation failed.');
+          } else if (statusPayload.status === 'failed') throw new Error(musicErrorText(statusPayload.error, 'Music generation failed.'));
         } catch (pollError) {
-          clearInterval(pollRef.current); pollRef.current = null; setError(pollError.message || 'Generation status check failed.'); setStage('Generation stopped.'); setBusy(false);
+          clearInterval(pollRef.current); pollRef.current = null; setError(musicErrorText(pollError?.message, 'Generation status check failed.')); setStage('Generation stopped.'); setBusy(false);
         }
       },5000);
-    } catch (requestError) { setError(requestError.message || 'Could not start music generation.'); setStage(''); setBusy(false); }
+    } catch (requestError) { setError(musicErrorText(requestError?.message, 'Could not start music generation.')); setStage(''); setBusy(false); }
   };
   return <main className="site-shell music-studio-page"><VantaBackground/>
     <header className="nav"><a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a><nav className="nav-links"><a href="/">Home</a><a href="/command">Launch Studio</a><a href="/#market">Discover</a></nav><div className="nav-actions"><a className="launch-button" href="/command">Launch App <ArrowUpRight size={14}/></a></div></header>
