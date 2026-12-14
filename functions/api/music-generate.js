@@ -20,6 +20,7 @@ export async function onRequestPost({ request, env }) {
     const upstream = await fetch(base + '/release_task', { method: 'POST', headers, body: JSON.stringify(payload) });
     const result = await upstream.json().catch(() => ({}));
     if (!upstream.ok || (result.code && result.code !== 200) || !result.data?.task_id) return Response.json({ error: result.error || 'ACE-Step could not accept the generation request.' }, { status: upstream.status >= 400 ? upstream.status : 502 });
-    await env.MUSIC_KV.put(quotaKey, String(used + 1), { expirationTtl: 172800 });\n    return Response.json({ taskId: result.data.task_id, status: 'queued', remainingToday: 2 - used });
+    await env.MUSIC_KV.put(quotaKey, String(used + 1), { expirationTtl: 172800 });
+    return Response.json({ taskId: result.data.task_id, status: 'queued', remainingToday: 2 - used });
   } catch (error) { return Response.json({ error: error?.message || 'Could not start music generation.' }, { status: 500 }); }
 }
