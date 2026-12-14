@@ -13,10 +13,10 @@ const features = [
   { icon: Wallet, title: 'Launch with your wallet', body: 'Connect your wallet to create a token launch and approve transactions securely.', action: 'Launch App', target: 'command' }
 ];
 const planned = [
-  { icon: Sparkles, title: 'Deploy Token', body: 'Deploy tokens on Clanker directly from your agent wallet. Coming soon.', foot: 'ON CLANKER / COMING SOON' },
-  { icon: Repeat2, title: 'Swap', body: 'Native swaps are coming soon. No transaction is sent from this preview.', foot: 'MOVE WITH INTENTION / COMING SOON' },
-  { icon: Gift, title: 'Claim', body: 'Track creator rewards and community drops as the ecosystem grows.', foot: 'MAKE IT YOURS / COMING SOON' },
-  { icon: Command, title: 'Command', body: 'A command agent for onchain actions is planned, but cannot submit transactions today.', foot: 'COMING LATER / COMING SOON' }
+  { icon: Sparkles, title: 'Creator launches', body: 'Launch a music-community token through Clanker on Base with your own wallet.', foot: 'CLANKER V5 / BASE' },
+  { icon: Repeat2, title: 'Trade the drops', body: 'Swap supported Base assets and move between tokens in the music ecosystem.', foot: 'ONCHAIN EXCHANGE / BASE' },
+  { icon: Gift, title: 'Community rewards', body: 'Discover new ways for artists and holders to participate as Clanktune grows.', foot: 'CREATOR ECONOMY / IN DEVELOPMENT' },
+  { icon: Command, title: 'Launch toolkit', body: 'More creator-first tools for releasing, growing, and managing onchain music communities.', foot: 'THE NEXT WAVE / IN DEVELOPMENT' }
 ];
 function valueAt(obj, paths) {
   for (const path of paths) {
@@ -291,7 +291,7 @@ export default function App() {
     const named = raw.match(/(?:called|named)\s+["']?([^"'(),]+?)["']?(?:\s+(?:ticker|symbol)\s+([A-Za-z0-9]{2,10}))?$/i);
     const pair = raw.match(/(?:deploy|launch)\s+(?:a\s+)?(?:new\s+)?token\s+["']?([^"'(),]+?)["']?\s+\(([A-Za-z0-9]{2,10})\)/i);
     if (!/\b(deploy|launch)\b/i.test(raw)) {
-      setCommandFeedback('Try: “swap 0.1 ETH to USDC” or “send 5 USDC to 0x…”. Token launches are also supported.');
+      setCommandFeedback('Try a music token launch, or use the wallet panels to swap assets and send tokens on Base.');
       return;
     }
     const name = (named?.[1] || pair?.[1] || '').trim(), symbol = (named?.[2] || pair?.[2] || '').trim().toUpperCase();
