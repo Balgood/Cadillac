@@ -73,7 +73,7 @@ function normalizeToken(t, i) {
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
   return {
     name,
-    ticker: '$' + String(symbol).replace(/^\\$/, ''),
+    ticker: '$' + (String(symbol).startsWith('$') ? String(symbol).slice(1) : String(symbol)),
     symbol: String(symbol).slice(0, 1).toUpperCase(),
     image,
     audioUrl,
