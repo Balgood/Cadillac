@@ -1286,3 +1286,32 @@ button, input, select, textarea { letter-spacing: 0; }
 .launched-error{margin:20px 0;padding:16px;border:1px solid #b77d4d66;border-radius:9px;background:#b77d4d12;color:#e5c19f;font-size:12px;line-height:1.6}
 @media(max-width:900px){.launched-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.launched-main{padding-top:48px;padding-bottom:50px}.launched-heading{align-items:flex-start;flex-direction:column}.launched-count{grid-template-columns:auto 1fr;align-items:center;width:100%}.launched-count strong{font-size:24px}.launched-grid{grid-template-columns:minmax(0,1fr)}.launched-card{padding:14px}}
+
+
+/* Refined Privy wallet export control */
+.nav-export-wallet{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:36px;
+  padding:0 13px;
+  border:1px solid rgba(184,153,255,.22);
+  border-radius:8px;
+  background:rgba(155,112,224,.075);
+  color:#d5c4f4;
+  font:500 10px 'DM Mono',monospace;
+  letter-spacing:.025em;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;
+}
+.nav-export-wallet svg{width:14px;height:14px;flex:0 0 auto;color:#b99aff}
+.nav-export-wallet:hover{background:rgba(155,112,224,.16);border-color:rgba(184,153,255,.48);color:#fff}
+.nav-export-wallet:active{transform:translateY(1px)}
+.nav-export-wallet:focus-visible{outline:2px solid #b99aff;outline-offset:3px}
+@media(max-width:760px){
+  .nav-actions{gap:8px}
+  .nav-export-wallet{min-height:34px;width:36px;padding:0;border-radius:9px;font-size:0;gap:0}
+  .nav-export-wallet svg{width:16px;height:16px}
+}
