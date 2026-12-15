@@ -801,7 +801,7 @@ export default function App() {
       let accessToken = await getAccessToken();
       if (!accessToken) throw new Error('Privy could not refresh your access token. Please sign in again.');
       try {
-        await exportWallet();
+        await exportWallet({ address: embeddedWallet.address });
       } catch (firstError) {
         const message = String(firstError?.message || firstError || '');
         if (!/access token|auth token|unauthorized|401|session/i.test(message)) throw firstError;
@@ -1226,7 +1226,7 @@ export default function App() {
     <header className="nav">
       <a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clank<span className="brand-tune">Tune</span></span></a>
       <nav className="nav-links command-nav"><a href="/">Home</a><a href="/studio" onClick={event => { event.preventDefault(); notify("Rhythm Game will unlock after a ClankTune token has been successfully launched."); }}>Rhythm Game</a><a href="/#market">Discover</a><a href="/launched">Launched Tokens</a><a href="/#analyze">Analyze</a></nav>
-      <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && <button type="button" className="nav-export-wallet" onClick={handleExportWallet}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => authenticated ? notify('Wallet connected on Base.') : login()} disabled={!privyReady}>{authenticated ? 'Wallet Connected' : 'Connect Wallet'} </button></div>
+      <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && embeddedWallet && <button type="button" className="nav-export-wallet" onClick={handleExportWallet}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => authenticated ? notify('Wallet connected on Base.') : login()} disabled={!privyReady}>{authenticated ? 'Wallet Connected' : 'Connect Wallet'} </button></div>
     </header>
     <section className="command-page-main">
       <div className="command-page-intro"><a href="/" className="command-back">← Back to Clanktune</a><div className="eyebrow"><span className="eyebrow-dot"/> TOKEN LAUNCH / BASE MAINNET</div><h1>Launch<br/><em>Studio.</em></h1><p>Turn your music community into an onchain drop. Set your token identity, connect your wallet, and launch through Clanker on Base.</p><div className="command-trust"><ShieldCheck size={14}/> Your wallet signs every on-chain transaction.</div></div>
