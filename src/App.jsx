@@ -388,7 +388,7 @@ function MusicStudioPage() {
         <div className="rhythm-lanes">
           {keys.map((key, lane) => <div className="rhythm-lane" key={key} style={{'--lane-color':laneColors[lane]}}>
             <div className="rhythm-lane-glow"/>
-            {chart.filter(note => note.lane === lane && !notesRef.current.find(item => item.id === note.id)?.judged).map(note => {
+            {chart.filter(note => note.lane === lane && !notesRef.current[note.id]?.judged).map(note => {
               const remaining = note.time - clock;
               if (remaining > approach || remaining < -0.23) return null;
               const top = Math.max(0, Math.min(100, ((approach - remaining) / approach) * 86));
