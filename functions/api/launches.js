@@ -41,12 +41,18 @@ export async function onRequestPost({ request, env }) {
     const receipt = await rpc('eth_getTransactionReceipt', [txHash]);
     if (!receipt || receipt.status !== '0x1') return fail('The Base transaction is not confirmed successfully.', 409);
     if (String(receipt.from || '').toLowerCase() !== creator.toLowerCase()) return fail('The launch wallet does not match the transaction sender.', 403);
-    const addressNeedle = address.slice(2).toLowerCase();
-    const factoryLaunchLog = (receipt.logs || []).some(log =>
-      String(log.address || '').toLowerCase() === FACTORY &&
-      (String(log.data || '') + (log.topics || []).join('')).toLowerCase().includes(addressNeedle)
+    // Clanker factory transactions may emit the launch details through nested
+    // contracts. Verify the factory as the direct destination, then verify that
+    // the submitted token contract emitted a standard mint (Transfer from zero).
+    const factoryCall = String(receipt.to || '').toLowerCase() === FACTORY;
+    const transferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+    const zeroAddressTopic = '0x' + '0'.repeat(64);
+    const tokenMintLog = (receipt.logs || []).some(log =>
+      String(log.address || '').toLowerCase() === address.toLowerCase() &&
+      String((log.topics || [])[0] || '').toLowerCase() === transferTopic &&
+      String((log.topics || [])[1] || '').toLowerCase() === zeroAddressTopic
     );
-    if (!factoryLaunchLog) return fail('The transaction does not contain a matching Clanker V5 Base launch event.', 403);
+    if (!factoryCall || !tokenMintLog) return fail('The transaction could not be verified as a Clanker token launch for this token address.', 403);
     const code = await rpc('eth_getCode', [address, 'latest']);
     if (!code || code === '0x') return fail('The launched token contract could not be verified on Base.', 409);
     const audioUrl = typeof body.audioUrl === 'string' && /^https:\/\/ik\.imagekit\.io\/balezyvlcy\/clanktune\/music\//i.test(body.audioUrl) ? body.audioUrl.slice(0, 2048) : '';
