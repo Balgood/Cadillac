@@ -249,11 +249,71 @@ function musicErrorText(value, fallback) {
   return fallback;
 }
 
+function detectRhythmOnsets(audioBuffer) {
+  const sampleRate = audioBuffer.sampleRate;
+  const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, i) => audioBuffer.getChannelData(i));
+  const windowSize = 1024;
+  const lowCut = Math.exp(-2 * Math.PI * 45 / sampleRate);
+  const highCut = Math.exp(-2 * Math.PI * 180 / sampleRate);
+  let low = 0;
+  let sub = 0;
+  let energy = 0;
+  let count = 0;
+  const envelope = [];
+  for (let i = 0; i < audioBuffer.length; i++) {
+    let sample = 0;
+    for (let c = 0; c < channels.length; c++) sample += channels[c][i] || 0;
+    sample /= channels.length;
+    low = (1 - highCut) * sample + highCut * low;
+    sub = (1 - lowCut) * sample + lowCut * sub;
+    const band = low - sub;
+    energy += band * band;
+    count++;
+    if (count >= windowSize) {
+      envelope.push(Math.sqrt(energy / count));
+      energy = 0;
+      count = 0;
+    }
+  }
+  if (envelope.length < 8) return [];
+  const flux = envelope.map((value, i) => i ? Math.max(0, value - envelope[i - 1]) : 0);
+  const smoothed = flux.map((_, i) => (flux[i - 1] || 0) * 0.25 + flux[i] * 0.5 + (flux[i + 1] || 0) * 0.25);
+  const sorted = [...smoothed].sort((a, b) => a - b);
+  const globalFloor = sorted[Math.floor(sorted.length * 0.55)] || 0;
+  const hopSeconds = windowSize / sampleRate;
+  const radius = Math.max(1, Math.round(0.65 / hopSeconds));
+  const candidates = [];
+  for (let i = 2; i < smoothed.length - 2; i++) {
+    if (smoothed[i] < smoothed[i - 1] || smoothed[i] <= smoothed[i + 1]) continue;
+    let sum = 0;
+    let sumSq = 0;
+    let n = 0;
+    for (let j = Math.max(0, i - radius); j <= Math.min(smoothed.length - 1, i + radius); j++) {
+      sum += smoothed[j];
+      sumSq += smoothed[j] * smoothed[j];
+      n++;
+    }
+    const mean = sum / n;
+    const deviation = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
+    const threshold = Math.max(globalFloor * 1.8, mean + deviation * 0.9);
+    if (smoothed[i] > threshold) candidates.push({ time: i * hopSeconds, strength: smoothed[i] });
+  }
+  const selected = [];
+  for (const candidate of candidates.sort((a, b) => b.strength - a.strength)) {
+    if (selected.every(item => Math.abs(item.time - candidate.time) > 0.19)) selected.push(candidate);
+  }
+  return selected.sort((a, b) => a.time - b.time).map(item => item.time)
+    .filter(time => time > 0.15 && time < audioBuffer.duration - 0.1);
+}
+
 function MusicStudioPage() {
   const audioRef = useRef(null);
   const frameRef = useRef(0);
   const notesRef = useRef([]);
   const [difficulty, setDifficulty] = useState('Normal');
+  const [beatTimes, setBeatTimes] = useState([]);
+  const [chartLoading, setChartLoading] = useState(true);
+  const [chartError, setChartError] = useState('');
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [clock, setClock] = useState(0);
@@ -264,17 +324,45 @@ function MusicStudioPage() {
   const [lastHit, setLastHit] = useState('READY');
   const [finished, setFinished] = useState(false);
   const laneColors = ['#ff5478', '#ffc34d', '#65df9a', '#54b8ff', '#bd83ff'];
-  const keys = ['D', 'F', 'SPACE', 'J', 'K'];
-  const approach = difficulty === 'Expert' ? 1.45 : difficulty === 'Hard' ? 1.7 : difficulty === 'Easy' ? 2.25 : 1.95;
-  const chart = useMemo(() => {
-    const events = [];
-    let seed = 37;
-    const count = difficulty === 'Easy' ? 240 : difficulty === 'Normal' ? 320 : difficulty === 'Hard' ? 370 : 430;
-    for (let i = 0; i < count; i++) {
-      seed = (seed * 9301 + 49297) % 233280;
-      const lane = Math.floor((seed / 233280) * 5);
-      const sync = i % 7 === 4 ? 0.13 : 0;
-      events.push({ id: i, lane, time: 2.2 + i * (difficulty === 'Easy' ? 0.78 : difficulty === 'Normal' ? 0.58 : difficulty === 'Hard' ? 0.49 : 0.42) + sync });
+  con  const chart = useMemo(() => {
+    const stride = difficulty === 'Easy' ? 2 : 1;
+    return beatTimes.filter((_, index) => stride === 1 || index % stride === 0)
+      .map((time, id) => ({ id, lane: (id * 3 + Math.floor(time * 2)) % 5, time }));
+  }, [beatTimes, difficulty]);
+  useEffect(() => {
+    let cancelled = false;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      setChartError('Audio analysis is not supported in this browser.');
+      setChartLoading(false);
+      return;
+    }
+    (async () => {
+      try {
+        const response = await fetch('/audio/clanktune-featured.mp3');
+        if (!response.ok) throw new Error('Could not load the Clanktune soundtrack.');
+        const bytes = await response.arrayBuffer();
+        const context = new AudioContextClass();
+        try {
+          const decoded = await context.decodeAudioData(bytes);
+          const detected = detectRhythmOnsets(decoded);
+          if (!detected.length) throw new Error('No clear beat transients were detected in this track.');
+          if (!cancelled) {
+            setBeatTimes(detected);
+            setChartError('');
+          }
+        } finally {
+          await context.close();
+        }
+      } catch (error) {
+        if (!cancelled) setChartError(error.message || 'Could not analyze the soundtrack.');
+      } finally {
+        if (!cancelled) setChartLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+* (difficulty === 'Easy' ? 0.78 : difficulty === 'Normal' ? 0.58 : difficulty === 'Hard' ? 0.49 : 0.42) + sync });
     }
     return events;
   }, [difficulty]);
@@ -328,7 +416,7 @@ function MusicStudioPage() {
     try { await audio.play(); } catch { setLastHit('TAP PLAY TO START'); }
   };
   const hitLane = (lane) => {
-    if (!playing || !audioRef.current) return;
+    if (!playing || !audioRef.current || chartLoading) return;
     const now = audioRef.current.currentTime;
     const candidate = notesRef.current
       .filter(note => !note.judged && note.lane === lane)
@@ -372,7 +460,7 @@ function MusicStudioPage() {
         <p>A music rhythm challenge powered by Clanktune's original soundtrack. Follow the falling notes, build your combo, and chase a higher score.</p>
       </div>
       <div className="rhythm-toolbar">
-        <div><small>TRACK SELECTED</small><strong>ClankTune on Base</strong></div>
+        <div><small>TRACK SELECTED</small><strong>ClankTune on Base</strong><small>{chartLoading ? 'ANALYZING AUDIO BEATS…' : chartError ? 'BEAT ANALYSIS ISSUE' : `${chart.length} AUDIO BEATS DETECTED`}</small></div>
         <label>DIFFICULTY<select value={difficulty} onChange={event => { if (playing) return; setDifficulty(event.target.value); resetGame(); }} disabled={playing}><option>Easy</option><option>Normal</option><option>Hard</option><option>Expert</option></select></label>
         <button type="button" className="rhythm-reset" onClick={resetGame}> <RotateCcw size={14}/> Reset</button>
       </div>
@@ -384,6 +472,8 @@ function MusicStudioPage() {
       </div>
       <div className="rhythm-game-frame">
         <div className="rhythm-game-top"><span><i/> LIVE RHYTHM SESSION</span><strong>{lastHit}</strong><span>{Math.floor(clock/60).toString().padStart(2,'0')}:{Math.floor(clock%60).toString().padStart(2,'0')}</span></div>
+        {chartLoading && <div className="rhythm-analysis-status">Analyzing the original soundtrack to map its real beats…</div>}
+        {chartError && <div className="rhythm-analysis-status">{chartError}</div>}
         <div className="rhythm-lanes">
           {keys.map((key, lane) => <div className="rhythm-lane" key={key} style={{'--lane-color':laneColors[lane]}}>
             <div className="rhythm-lane-glow"/>
@@ -402,7 +492,7 @@ function MusicStudioPage() {
             <span className="eyebrow">CLANKTUNE ORIGINAL SOUNDTRACK</span>
             <h2>{finished ? 'Run complete.' : started ? 'Paused.' : 'Ready to play?'}</h2>
             <p>{finished ? 'Nice run. Reset the track and try to beat your score.' : 'Press the start button, then hit each note as it reaches the glowing line.'}</p>
-            <button type="button" className="rhythm-start" onClick={startGame}><Play size={15} fill="currentColor"/> {finished || started ? 'Play again' : 'Start game'}</button>
+            <button type="button" className="rhythm-start" onClick={startGame} disabled={chartLoading || !!chartError}><Play size={15} fill="currentColor"/> {chartLoading ? 'Analyzing beats…' : finished || started ? 'Play again' : 'Start game'}</button>
           </div>
         </div>}
         <div className="rhythm-game-bottom"><span>PERFECT <b>{hits.perfect}</b></span><span>GOOD <b>{hits.good}</b></span><span>MISS <b>{hits.miss}</b></span></div>
