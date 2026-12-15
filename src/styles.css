@@ -540,3 +540,10 @@ body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
 
 /* Wordmark accent: Tune in Clanktune violet */
 .brand .brand-tune{color:var(--purple,#ad82ff)}
+
+
+/* Clanktune multi-band rhythm notes */
+.rhythm-note.is-chord{border-width:3px;border-radius:4px;box-shadow:0 0 15px var(--lane-color),0 0 32px color-mix(in srgb,var(--lane-color) 75%,transparent)}
+.rhythm-note.is-chord:after{content:'+';position:absolute;inset:0;display:grid;place-items:center;color:#160f20;font:900 13px 'DM Mono',monospace;text-shadow:0 1px #fff8}
+.rhythm-note.band-mid{filter:brightness(1.12)}
+.rhythm-note.band-treble{border-radius:50%;width:62%;left:19%;box-shadow:0 0 13px var(--lane-color),0 0 28px color-mix(in srgb,var(--lane-color) 65%,transparent)}
