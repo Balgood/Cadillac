@@ -64,10 +64,12 @@ function normalizeToken(t, i) {
   const image = valueAt(t, ['imageUrl','image_url','img_url','imgUrl','logoUrl','logo_url','image','metadata.image','metadata.imageUrl','metadata.image_url','token.imageUrl','token.image_url','token.img_url','token.image','token.metadata.image','attributes.imageUrl','attributes.image_url','attributes.img_url','attributes.image','attributes.metadata.image','clanker.image','tokenInfo.image','token_info.image']);
   const description = valueAt(t, ['metadata.description','description','attributes.description','token.description']) || '';
   const audioCandidate = valueAt(t, ['audioUrl','audio_url','songUrl','song_url','metadata.audioUrl','metadata.audio_url','metadata.songUrl','metadata.song_url','animation_url']);
-  const listenMatch = String(description).match(/(?:Listen|Audio|Track URL):\\s*(https:\\/\\/[^\\s]+)/i);
-  const audioUrl = typeof audioCandidate === 'string' && audioCandidate.startsWith('https://') ? audioCandidate : (listenMatch?.[1] || null);
-  const trackMatch = String(description).match(/Track:\\s*([^\\n]+)/i);
-  const artistMatch = String(description).match(/Artist:\\s*([^\\n]+)/i);
+  const descriptionLines = String(description).split(/\r?\n/);
+  const lineValue = label => descriptionLines.find(line => line.trim().toLowerCase().startsWith(label.toLowerCase() + ':'))?.slice(descriptionLines.find(line => line.trim().toLowerCase().startsWith(label.toLowerCase() + ':')).indexOf(':') + 1).trim() || '';
+  const listenUrl = lineValue('Listen') || lineValue('Audio') || lineValue('Track URL');
+  const audioUrl = typeof audioCandidate === 'string' && audioCandidate.startsWith('https://') ? audioCandidate : (listenUrl.startsWith('https://') ? listenUrl : null);
+  const trackTitle = lineValue('Track') || name;
+  const artist = lineValue('Artist');
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
   return { name, ticker:'
 const TOKEN_ADDRESSES = { USDC: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', WETH: '0x4200000000000000000000000000000000000006' };
@@ -1220,7 +1222,7 @@ export default function App() {
     {notice && <div className="toast"><Sparkles size={15}/>{notice}</div>}
   </main>;
 }
- + String(symbol).replace(/^\\$/, ''), symbol:String(symbol).slice(0,1).toUpperCase(), image, audioUrl, trackTitle:trackMatch?.[1]?.trim() || name, artist:artistMatch?.[1]?.trim() || '', description, price:money(price), marketCap:money(marketCap), change:change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%', volume:volume === null ? '—' : money(volume), date:parsedDate, address, tone:['mint','silver','peach','violet','purple','blue'][i % 6] };
+ + String(symbol).replace(/^\\$/, ''), symbol:String(symbol).slice(0,1).toUpperCase(), image, audioUrl, trackTitle, artist, description, price:money(price), marketCap:money(marketCap), change:change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%', volume:volume === null ? '—' : money(volume), date:parsedDate, address, tone:['mint','silver','peach','violet','purple','blue'][i % 6] };
 }
 const TOKEN_ADDRESSES = { USDC: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', WETH: '0x4200000000000000000000000000000000000006' };
 const UNISWAP_V3 = {
