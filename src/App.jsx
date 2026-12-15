@@ -351,10 +351,40 @@ function MusicStudioPage() {
   const keys = ['D', 'F', 'SPACE', 'J', 'K'];
   const approach = 2.2;
   const chart = useMemo(() => {
-    const stride = difficulty === 'Easy' ? 2 : 1;
-    return beatTimes.filter((_, index) => stride === 1 || index % stride === 0)
-      .map((event, id) => ({ id, lane: event.lane, time: event.time, kind: event.kind, band: event.band }));
+    const settings = {
+      Easy:   { bands: ['bass'], every: { bass: 2 }, minGap: 0.48, chord: false },
+      Normal: { bands: ['bass', 'mid'], every: { bass: 1, mid: 3 }, minGap: 0.34, chord: false },
+      Hard:   { bands: ['bass', 'mid', 'treble'], every: { bass: 1, mid: 2, treble: 3 }, minGap: 0.23, chord: false },
+      Expert: { bands: ['bass', 'mid', 'treble'], every: { bass: 1, mid: 1, treble: 1 }, minGap: 0.14, chord: true }
+    }[difficulty];
+    const counts = { bass: 0, mid: 0, treble: 0 };
+    const candidates = beatTimes.filter(event => {
+      if (!settings.bands.includes(event.band)) return false;
+      counts[event.band] = (counts[event.band] || 0) + 1;
+      return counts[event.band] % (settings.every[event.band] || 1) === 0;
+    }).sort((a, b) => a.time - b.time);
+    const spaced = [];
+    for (const event of candidates) {
+      const previous = spaced[spaced.length - 1];
+      if (previous && event.time - previous.time < settings.minGap) {
+        // Keep the stronger transient when two detected events are too close.
+        if ((event.strength || 0) > (previous.strength || 0)) spaced[spaced.length - 1] = event;
+        continue;
+      }
+      spaced.push(event);
+    }
+    return spaced.map((event, id) => ({
+      id, lane: event.lane, time: event.time,
+      kind: settings.chord && event.kind === 'chord' ? 'chord' : 'tap',
+      band: event.band
+    }));
   }, [beatTimes, difficulty]);
+  const timing = {
+    Easy: { perfect: 0.11, good: 0.31 },
+    Normal: { perfect: 0.10, good: 0.27 },
+    Hard: { perfect: 0.09, good: 0.23 },
+    Expert: { perfect: 0.085, good: 0.20 }
+  }[difficulty];
   useEffect(() => {
     let cancelled = false;
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -413,9 +443,9 @@ function MusicStudioPage() {
       notesRef.current.forEach(note => {
         const node = noteNodesRef.current.get(note.id);
         const remaining = note.time - now;
-        if (!note.judged && now - note.time > 0.23) { note.judged = true; missed++; }
+        if (!note.judged && now - note.time > timing.good) { note.judged = true; missed++; }
         if (node) {
-          const visible = !note.judged && remaining <= approach && remaining >= -0.23;
+          const visible = !note.judged && remaining <= approach && remaining >= -timing.good;
           node.style.visibility = visible ? 'visible' : 'hidden';
           if (visible) {
             const progress = Math.max(0, Math.min(1, (approach - remaining) / approach));
@@ -437,7 +467,7 @@ function MusicStudioPage() {
     };
     frameRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameRef.current);
-  }, [playing]);
+  }, [playing, difficulty, timing.good]);
   const resetGame = () => {
     const audio = audioRef.current;
     if (audio) { audio.pause(); audio.currentTime = 0; }
@@ -458,11 +488,11 @@ function MusicStudioPage() {
     const candidate = notesRef.current
       .filter(note => !note.judged && note.lane === lane)
       .map(note => ({ note, delta: Math.abs(note.time - now) }))
-      .filter(item => item.delta <= 0.23)
+      .filter(item => item.delta <= timing.good)
       .sort((a, b) => a.delta - b.delta)[0];
     if (!candidate) { setLastHit('NO NOTE'); return; }
     candidate.note.judged = true;
-    const perfect = candidate.delta <= 0.085;
+    const perfect = candidate.delta <= timing.perfect;
     const points = perfect ? 1000 : 500;
     setScore(value => value + points + Math.min(combo, 50) * 10);
     const nextCombo = combo + 1;
