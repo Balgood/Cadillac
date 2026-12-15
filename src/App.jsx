@@ -362,10 +362,6 @@ function MusicStudioPage() {
     })();
     return () => { cancelled = true; };
   }, []);
-* (difficulty === 'Easy' ? 0.78 : difficulty === 'Normal' ? 0.58 : difficulty === 'Hard' ? 0.49 : 0.42) + sync });
-    }
-    return events;
-  }, [difficulty]);
   useEffect(() => { notesRef.current = chart.map(note => ({ ...note, judged: false })); }, [chart]);
   useEffect(() => {
     const audio = audioRef.current;
