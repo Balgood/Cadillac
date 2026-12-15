@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import NET from 'vanta/dist/vanta.net.min';
 import * as THREE from 'three';
 import { usePrivy, useWallets } from '@privy-io/react-auth';
-import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot, Music, WandSparkles, Download } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, Sparkles, Search, Wallet, ChartNoAxesCombined, Compass, Repeat2, Gift, Command, Menu, X, ShieldCheck, Zap, CircleDot, Music, WandSparkles, Download, Play, RotateCcw } from 'lucide-react';
 import { Clanker } from 'clanker-sdk/v5';
 import { createPublicClient, createWalletClient, custom, http, formatEther, parseEther, formatUnits, parseUnits, encodeFunctionData, erc20Abi } from 'viem';
 import { base } from 'viem/chains';
