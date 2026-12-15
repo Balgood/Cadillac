@@ -5,7 +5,7 @@ async function requestJson(path, isSearch = false) {
   let body = '';
   for (let attempt = 0; attempt < 3; attempt++) {
     response = await fetch(BASE + path, {
-      headers: { accept: 'application/json', 'user-agent': 'Cranked-Token-Directory/1.4' },
+      headers: { accept: 'application/json', 'user-agent': 'ClankTune/1.0' },
       cf: { cacheTtl: isSearch ? 2 : 15, cacheEverything: true }
     });
     body = await response.text();
@@ -101,10 +101,15 @@ function shapeOf(value) {
   };
 }
 
-export async function onRequest({ request }) {
+export async function onRequest({ request, env }) {
+  if (request.method !== 'GET') return Response.json({ error: 'Method not allowed.' }, { status: 405, headers: { Allow: 'GET', 'Cache-Control': 'no-store' } });
   const incoming = new URL(request.url);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (env.API_RATE_LIMITER && !(await env.API_RATE_LIMITER.limit({ key: 'tokens:' + ip })).success) {
+    return Response.json({ error: 'Too many token requests. Please try again later.' }, { status: 429, headers: { 'Cache-Control': 'no-store' } });
+  }
   const q = (incoming.searchParams.get('q') || '').trim().slice(0, 64);
-  const cursor = incoming.searchParams.get('cursor');
+  const cursor = (incoming.searchParams.get('cursor') || '').slice(0, 512);
   const topView = incoming.searchParams.get('view') === 'top' && !q;
   const limit = Math.min(60, Math.max(1, Number(incoming.searchParams.get('limit') || 20) || 20));
   const params = new URLSearchParams({ chainId: '8453', limit: String(limit), includeMarket: 'true' });
@@ -158,7 +163,7 @@ export async function onRequest({ request }) {
         }
       });
     } catch (error) {
-      errors.push({ endpoint: attempt.path, reason: error?.message || 'request failed', status: error?.status || null, retryAfter: error?.retryAfter || null });
+      errors.push({ endpoint: attempt.path, reason: 'Upstream token service unavailable', status: error?.status || null, retryAfter: error?.retryAfter || null });
     }
   }
   return Response.json({
