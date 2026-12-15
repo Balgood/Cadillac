@@ -1051,3 +1051,91 @@ button, input, select, textarea { letter-spacing: 0; }
   .token-stats-market small { font-size: 8px; }
   .token-stats-market strong { font-size: 9px; }
 }
+
+/* Tablet and compact desktop: do not force the fixed desktop sidebar into narrow viewports.
+   This also protects mobile browsers using "Desktop site" with a 980px layout viewport. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .site-shell { padding-left: 0 !important; }
+  .site-shell > .nav {
+    position: sticky !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 66px !important;
+    min-height: 66px;
+    padding: 0 28px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 18px;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(255,255,255,.09) !important;
+  }
+  .site-shell > .nav .brand { margin: 0 !important; min-height: 0; }
+  .site-shell > .nav .nav-links {
+    position: static !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center;
+    gap: clamp(12px, 2vw, 24px) !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  .site-shell > .nav .nav-links::before { display: none !important; }
+  .site-shell > .nav .nav-links a {
+    min-height: 36px !important;
+    padding: 0 5px !important;
+    font-size: 11px !important;
+    white-space: nowrap;
+  }
+  .site-shell > .nav .nav-actions {
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    border: 0 !important;
+  }
+  .site-shell > .nav .nav-actions .account { display: grid !important; }
+  .site-shell > .nav .menu-toggle { display: none !important; }
+  .site-shell.command-page { padding-left: 0 !important; }
+  .section-wrap {
+    width: 100%;
+    padding-left: clamp(24px, 4vw, 44px);
+    padding-right: clamp(24px, 4vw, 44px);
+  }
+  .market-section { padding-top: 64px; padding-bottom: 64px; }
+  .market-head { align-items: flex-end; }
+  .token-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .token-card { min-width: 0; padding: 18px; }
+  .token-stats-market {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+  }
+  .token-stats-market > div { min-width: 0; overflow: hidden; }
+  .token-stats-market strong {
+    display: block;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(9px, 1vw, 11px);
+    letter-spacing: -.04em;
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .site-shell > .nav { padding: 0 18px !important; gap: 10px; }
+  .site-shell > .nav .nav-links { gap: 10px !important; }
+  .site-shell > .nav .nav-links a { font-size: 10px !important; }
+  .site-shell > .nav .launch-button { padding: 9px 11px; }
+  .market-head { align-items: flex-start; flex-direction: column; }
+  .market-controls { width: 100%; justify-content: space-between; }
+}
