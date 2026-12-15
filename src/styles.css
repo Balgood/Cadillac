@@ -1259,3 +1259,30 @@ button, input, select, textarea { letter-spacing: 0; }
 
 /* Music release detail surface */
 .release-player{margin:18px 0;padding:16px;border:1px solid #49385b;border-radius:12px;background:linear-gradient(135deg,#21182d,#100d15)}.release-player-copy{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}.release-player-copy small{color:#a88acb;font:8px 'DM Mono';letter-spacing:1.2px}.release-player-copy strong{color:#f4effb;font-size:15px}.release-player-copy span{color:#a69bad;font-size:11px}.release-player audio{display:block;width:100%;height:38px;accent-color:#a77aff}.release-description{margin:14px 0;color:#b9afc3;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.release-links{display:flex;gap:18px;flex-wrap:wrap}.release-links .token-modal-link{margin-top:14px}.token-modal>p{line-height:1.75}
+
+/* Clanktune launch archive */
+.launched-main{position:relative;z-index:1;min-height:72vh;padding-top:clamp(56px,9vw,112px);padding-bottom:80px}
+.launched-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:18px 0 34px}
+.launched-heading h1{margin:0;color:#f5f0fb;font-size:clamp(42px,7vw,76px);line-height:.98;letter-spacing:-.055em}
+.launched-heading h1 em{color:#b99aff;font-style:normal}
+.launched-heading p{max-width:560px;margin:16px 0 0;color:#aaa1b5;font-size:14px;line-height:1.7}
+.launched-count{display:grid;gap:5px;min-width:150px;padding:17px 20px;border:1px solid #ffffff1c;border-radius:12px;background:#100d17}
+.launched-count strong{font-size:30px;color:#f6f0ff}.launched-count span,.launched-track>span{font:8px 'DM Mono',monospace;letter-spacing:.12em;color:#a996c4}
+.launched-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.launched-card{min-width:0;padding:17px;border:1px solid #ffffff1c;border-radius:13px;background:linear-gradient(145deg,#17121fef,#0c0a10f2);box-shadow:0 14px 42px #0002}
+.launched-card-head{display:flex;align-items:center;gap:12px;min-width:0}
+.launched-art{display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;overflow:hidden;border-radius:10px;background:#30243e;color:#c9adff}
+.launched-art img{width:100%;height:100%;object-fit:cover}
+.launched-card-title{display:grid;gap:5px;min-width:0;flex:1}.launched-card-title strong{overflow-wrap:anywhere;color:#f3edf9;font-size:15px}.launched-card-title span{font:9px 'DM Mono',monospace;color:#aa9ab9}
+.launched-status{padding:5px 7px;border:1px solid #65c99a55;border-radius:5px;color:#7de0ad;font:8px 'DM Mono',monospace}
+.launched-track{display:grid;gap:5px;margin:16px 0;padding:12px;border:1px solid #b18ce533;border-radius:8px;background:#9a70d10d}
+.launched-track strong{color:#f0e9f8;font-size:13px;overflow-wrap:anywhere}.launched-track small{color:#aaa0b3;font-size:10px}.launched-track audio{width:100%;height:34px;margin-top:5px}
+.launched-description{color:#b9afc3;font-size:11px;line-height:1.6}
+.launched-card-meta{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid #ffffff0c;color:#aaa0b1;font-size:9px}
+.launched-card-meta>span:first-child{font:8px 'DM Mono',monospace;letter-spacing:.08em}.launched-card-meta code{color:#e4d9ef;font-size:9px}
+.launched-card-actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:13px}.launched-card-actions a{color:#c5a8ff;font-size:10px;text-decoration:none}.launched-card-actions a:hover{text-decoration:underline}
+.launched-empty{display:grid;justify-items:center;gap:12px;padding:65px 20px;border:1px dashed #ffffff2a;border-radius:14px;text-align:center;color:#c2a5f5}
+.launched-empty h2{margin:0;color:#f4eff9;font-size:22px}.launched-empty p{max-width:460px;margin:0 0 10px;color:#aaa1b5;font-size:12px;line-height:1.7}
+.launched-error{margin:20px 0;padding:16px;border:1px solid #b77d4d66;border-radius:9px;background:#b77d4d12;color:#e5c19f;font-size:12px;line-height:1.6}
+@media(max-width:900px){.launched-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.launched-main{padding-top:48px;padding-bottom:50px}.launched-heading{align-items:flex-start;flex-direction:column}.launched-count{grid-template-columns:auto 1fr;align-items:center;width:100%}.launched-count strong{font-size:24px}.launched-grid{grid-template-columns:minmax(0,1fr)}.launched-card{padding:14px}}
