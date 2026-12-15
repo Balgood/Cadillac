@@ -73,7 +73,22 @@ function normalizeToken(t, i) {
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
   return {
     name,
-    ticker: '
+    ticker: '$' + String(symbol).replace(/^\\$/, ''),
+    symbol: String(symbol).slice(0, 1).toUpperCase(),
+    image,
+    audioUrl,
+    trackTitle,
+    artist,
+    description,
+    price: money(price),
+    marketCap: money(marketCap),
+    change: change === null ? '—' : (Number(change) > 0 ? '+' : '') + Number(change).toFixed(2) + '%',
+    volume: volume === null ? '—' : money(volume),
+    date: parsedDate,
+    address,
+    tone: ['mint', 'silver', 'peach', 'violet', 'purple', 'blue'][i % 6]
+  };
+}
 const TOKEN_ADDRESSES = { USDC: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', WETH: '0x4200000000000000000000000000000000000006' };
 const UNISWAP_V3 = {
   factory: '0x33128a8fc17869897dce68ed026d694621f6fdfd',
