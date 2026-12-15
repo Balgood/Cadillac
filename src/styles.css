@@ -1256,3 +1256,6 @@ button, input, select, textarea { letter-spacing: 0; }
 .launched-song-player>strong{font-size:14px;color:#f5efff}
 .launched-song-player>small{font-size:10px;color:#b7adbf}
 .launched-song-player audio{width:100%;height:36px;margin-top:3px}
+
+/* Music release detail surface */
+.release-player{margin:18px 0;padding:16px;border:1px solid #49385b;border-radius:12px;background:linear-gradient(135deg,#21182d,#100d15)}.release-player-copy{display:flex;flex-direction:column;gap:5px;margin-bottom:13px}.release-player-copy small{color:#a88acb;font:8px 'DM Mono';letter-spacing:1.2px}.release-player-copy strong{color:#f4effb;font-size:15px}.release-player-copy span{color:#a69bad;font-size:11px}.release-player audio{display:block;width:100%;height:38px;accent-color:#a77aff}.release-description{margin:14px 0;color:#b9afc3;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}.release-links{display:flex;gap:18px;flex-wrap:wrap}.release-links .token-modal-link{margin-top:14px}.token-modal>p{line-height:1.75}
