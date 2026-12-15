@@ -536,3 +536,7 @@ body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
   .wallet-tabs{gap:2px}
   .wallet-tabs button{padding:9px 8px;font-size:10px}
 }
+
+
+/* Wordmark accent: Tune in Clanktune violet */
+.brand .brand-tune{color:var(--purple,#ad82ff)}
