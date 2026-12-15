@@ -145,6 +145,16 @@ export async function onRequest({ request, env }) {
           } catch { return token; }
         }));
       }
+      if (env.CLANKTUNE_LAUNCHES && rows.length) {
+        rows = await Promise.all(rows.map(async (token) => {
+          const address = tokenAddress(token);
+          if (!address) return token;
+          try {
+            const archive = await env.CLANKTUNE_LAUNCHES.get('token:' + address.toLowerCase(), 'json');
+            return archive ? { ...token, audioUrl: archive.audioUrl || '', trackTitle: archive.trackTitle || '', artist: archive.artist || '', clanktuneLaunch: true } : token;
+          } catch { return token; }
+        }));
+      }
       if (!rows.length && !Array.isArray(payload?.data)) {
         errors.push({ endpoint: attempt.path, reason: 'Clanker returned an unrecognized token response.', responseShape: shapeOf(payload) });
         continue;
