@@ -614,10 +614,17 @@ function LaunchedTokensPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...recovery, image: '', trackTitle: '', artist: '', audioUrl: '' })
       });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Unable to restore this launch.');
+      const responseText = await response.text();
+      let payload = {};
+      try { payload = responseText ? JSON.parse(responseText) : {}; } catch {}
+      if (!response.ok) {
+        const detail = payload.error || (responseText ? responseText.slice(0, 240) : response.statusText);
+        throw new Error('Archive API error (' + response.status + '): ' + (detail || 'No error details returned.'));
+      }
       setRecoveryMessage('Launch successfully restored to the archive.');
-      await load();
+      try { await load(); } catch (refreshError) {
+        setRecoveryMessage('Launch was saved, but the archive list could not refresh: ' + (refreshError.message || 'Please reload the page.'));
+      }
     } catch (err) {
       setRecoveryMessage(err.message || 'Unable to restore this launch.');
     } finally {
