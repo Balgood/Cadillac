@@ -77,3 +77,19 @@ The /studio page is now Clanktune Rhythm, a browser-based five-lane rhythm game 
 - Runs in the browser with no AI music generation service, GPU endpoint, API key, or generation quota.
 
 The chart is a built-in rhythm pattern synchronized to the selected soundtrack. Use music that Clanktune owns or has permission to distribute.
+
+
+## Clanktune launch archive
+
+The `/launched` page lists confirmed Clanker V5 launches made through the Clanktune Launch Studio. Each successful Base launch is checked against its transaction receipt and the Clanker V5 factory before it is recorded. Song title, artist, and the audio player URL are stored in the archive record; the token's on-chain description does not include the audio URL or uploaded filename.
+
+### One-time Cloudflare setup
+
+The public archive uses Cloudflare Workers KV:
+
+1. In Cloudflare, open **Workers & Pages → KV** and create a namespace named `CLANKTUNE_LAUNCHES`.
+2. Open the Clanktune Pages project, then **Settings → Functions → KV namespace bindings**.
+3. Add a binding with variable name `CLANKTUNE_LAUNCHES` and select the namespace you created.
+4. Save the setting and redeploy the Pages project.
+
+Without this binding, launches still complete on Base, but the global archive cannot persist new records and the `/launched` page will show a setup message. Existing tokens are not modified by this change.
