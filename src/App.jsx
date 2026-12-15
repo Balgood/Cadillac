@@ -657,9 +657,10 @@ function LaunchedTokensPage() {
 }
 
 export default function App() {
-  const { ready: privyReady, authenticated, user, login, logout } = usePrivy();
+  const { ready: privyReady, authenticated, user, login, logout, exportWallet } = usePrivy();
   const { wallets } = useWallets();
-  const connectedWallet = wallets?.[0];
+  const embeddedWallet = wallets?.find(wallet => wallet.walletClientType === 'privy');
+  const connectedWallet = embeddedWallet || wallets?.[0];
   const walletAddress = connectedWallet?.address || user?.wallet?.address || '';
   const shortAddress = walletAddress ? walletAddress.slice(0, 6) + '…' + walletAddress.slice(-4) : '';
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1197,7 +1198,7 @@ export default function App() {
         <section className="wallet-dashboard">
           <div className="wallet-dash-head"><div><span className="eyebrow">PRIVY EMBEDDED WALLET</span><h2>Wallet <em>overview.</em></h2></div><button type="button" className="wallet-refresh" disabled={!authenticated || walletBusy} onClick={loadWalletPortfolio}>↻ Refresh</button></div>
           {!authenticated ? <div className="wallet-connect-prompt"><p>Connect your wallet to manage the ETH and tokens behind your next onchain release.</p><button type="button" className="launch-button" onClick={login}>Connect wallet </button></div> : <>
-            <div className="wallet-address-card"><small>YOUR BASE ADDRESS</small><strong>{walletAddress}</strong><div><button type="button" onClick={() => {navigator.clipboard?.writeText(walletAddress);notify('Wallet address copied.');}}>Copy address</button><a href={'https://basescan.org/address/'+walletAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a></div></div>
+            <div className="wallet-address-card"><small>YOUR BASE ADDRESS</small><strong>{walletAddress}</strong><div><button type="button" onClick={() => {navigator.clipboard?.writeText(walletAddress);notify('Wallet address copied.');}}>Copy address</button>{embeddedWallet && <button type="button" className="wallet-export-button" onClick={async () => { try { await exportWallet(); } catch (error) { setWalletError(error?.message || 'Wallet export was cancelled or unavailable.'); } }}> <Download size={14}/> Export wallet</button>}<a href={'https://basescan.org/address/'+walletAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a></div></div>
             <div className="wallet-balance-grid"><div><small>BASE ETH BALANCE</small><strong>{Number(nativeBalance).toFixed(6)} ETH</strong><span>Native asset · Base</span></div>{customToken && <div><small>{customToken.symbol} BALANCE</small><strong>{Number(customTokenBalance).toLocaleString('en-US',{maximumFractionDigits:6})} {customToken.symbol}</strong><span>ERC-20 · Base</span></div>}</div>
             <div className="wallet-tabs"><button className={walletTab==='portfolio'?'active':''} onClick={()=>setWalletTab('portfolio')}>Portfolio</button><button className={walletTab==='receive'?'active':''} onClick={()=>setWalletTab('receive')}>Receive</button><button className={walletTab==='send'?'active':''} onClick={()=>setWalletTab('send')}>Send</button><button className={walletTab==='swap'?'active':''} onClick={()=>setWalletTab('swap')}>Swap</button></div>
             {walletTab==='portfolio' && <div className="wallet-tab-panel"><div className="wallet-asset-row"><span className="wallet-coin">Ξ</span><div><strong>Ethereum</strong><small>ETH · Base</small></div><b>{Number(nativeBalance).toFixed(6)} ETH</b></div>{customToken && <div className="wallet-asset-row"><span className="wallet-coin token-coin">{customToken.symbol.slice(0,2)}</span><div><strong>{customToken.symbol}</strong><small>{customToken.address.slice(0,8)}…{customToken.address.slice(-6)}</small></div><b>{Number(customTokenBalance).toLocaleString('en-US',{maximumFractionDigits:6})}</b></div>}<div className="wallet-add-token"><input value={tokenContractInput} onChange={e=>setTokenContractInput(e.target.value)} placeholder="Add ERC-20 contract address"/><button type="button" onClick={addPortfolioToken} disabled={walletBusy}>Add token</button></div><small className="wallet-footnote">ETH balance is read directly from Base. Add an ERC-20 contract to inspect its balance. Token prices and total USD valuation are not yet available in this wallet view.</small></div>}
