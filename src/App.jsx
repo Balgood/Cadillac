@@ -324,6 +324,8 @@ function MusicStudioPage() {
   const [lastHit, setLastHit] = useState('READY');
   const [finished, setFinished] = useState(false);
   const laneColors = ['#ff5478', '#ffc34d', '#65df9a', '#54b8ff', '#bd83ff'];
+  const keys = ['D', 'F', 'SPACE', 'J', 'K'];
+  const approach = 2.2;
   const chart = useMemo(() => {
     const stride = difficulty === 'Easy' ? 2 : 1;
     return beatTimes.filter((_, index) => stride === 1 || index % stride === 0)
