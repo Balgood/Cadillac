@@ -355,10 +355,9 @@ function MusicStudioPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [playing, combo]);
   const total = hits.perfect + hits.good + hits.miss;
   const accuracy = total ? Math.round(((hits.perfect + hits.good * 0.5) / total) * 100) : 100;
-  const progress = Math.min(100, (clock / 190) * 100);
   return <main className="site-shell music-studio-page rhythm-page"><VantaBackground/>
     <header className="nav">
       <a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a>
