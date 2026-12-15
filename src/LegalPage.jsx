@@ -66,7 +66,7 @@ export default function LegalPage() {
       <div className="legal-document-heading"><span>{section.eyebrow}</span><h2>{section.title}</h2><small>{section.updated}</small></div>
       <div className="legal-document-body">{section.content.map(([heading, body]) => <article key={heading}><h3>{heading}</h3><p>{body}</p></article>)}</div>
     </section>)}
-    <section className="legal-contact"><span className="legal-kicker">UNITED STATES / LEGAL FRAMEWORK</span><p className="legal-state-note">California is the selected governing-law framework. The operator’s legal name, formation/registration status, principal business address, and court venue still need confirmation before publication. Selecting California law does not, by itself, establish that Clanktune is incorporated, registered, or physically located in California.</p><span className="legal-kicker">PROJECT CONTACT</span><h2>Questions about Clanktune?</h2><p>Reach the project through its official social account. Never send a seed phrase, private key, or wallet recovery code.</p><a href="https://x.com/ClankTune" target="_blank" rel="noreferrer">Official Clanktune on X</a></section>
+    <section className="legal-contact"><span className="legal-kicker">PROJECT CONTACT</span><h2>Questions about Clanktune?</h2><p>Reach the project through its official social account. Never send a seed phrase, private key, or wallet recovery code.</p><a href="https://x.com/ClankTune" target="_blank" rel="noreferrer">Official Clanktune on X</a></section>
     <footer className="legal-footer"><a href="/">Clank<span>Tune</span></a><span>Last updated · 15 December 2026</span><a href="/">Return to Clanktune</a></footer>
   </main>;
 }
