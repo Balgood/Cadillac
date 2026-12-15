@@ -547,3 +547,167 @@ body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
 .rhythm-note.is-chord:after{content:'+';position:absolute;inset:0;display:grid;place-items:center;color:#160f20;font:900 13px 'DM Mono',monospace;text-shadow:0 1px #fff8}
 .rhythm-note.band-mid{filter:brightness(1.12)}
 .rhythm-note.band-treble{border-radius:50%;width:62%;left:19%;box-shadow:0 0 13px var(--lane-color),0 0 28px color-mix(in srgb,var(--lane-color) 65%,transparent)}
+
+
+/* Clanktune vertical navigation sidebar */
+@media (min-width: 761px) {
+  .site-shell { padding-left: 232px; }
+  .site-shell > .nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: 232px;
+    height: 100dvh;
+    padding: 25px 17px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    border-right: 1px solid rgba(255,255,255,.09);
+    border-bottom: 0;
+    background: rgba(12,10,17,.96);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+  }
+  .site-shell > .nav .brand {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0 5px 34px;
+  }
+  .site-shell > .nav .nav-links,
+  .site-shell > .nav .command-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .site-shell > .nav .nav-links::before {
+    content: 'NAVIGATION';
+    display: block;
+    margin: 0 10px 8px;
+    color: #777080;
+    font: 700 9px 'DM Mono', monospace;
+    letter-spacing: 1.5px;
+  }
+  .site-shell > .nav .nav-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    color: #aaa3b4;
+    font-size: 12px;
+    transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+  }
+  .site-shell > .nav .nav-links a:hover,
+  .site-shell > .nav .nav-links a:focus-visible {
+    color: #f6f0ff;
+    background: #211a2d;
+    border-color: #49385d;
+    transform: translateX(2px);
+  }
+  .site-shell > .nav .nav-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255,255,255,.08);
+  }
+  .site-shell > .nav .nav-actions .launch-button {
+    justify-content: center;
+    min-height: 42px;
+  }
+  .site-shell > .nav .nav-actions .icon-button.account {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    max-width: none;
+    min-height: 38px;
+  }
+  .site-shell > .nav .menu-toggle { display: none; }
+  .site-shell.command-page { padding-left: 232px; }
+  .site-shell.command-page > .nav { position: fixed; }
+  .site-shell.command-page .command-page-main { width: min(1120px,100%); }
+}
+@media (max-width: 760px) {
+  .site-shell { padding-left: 0; }
+  .site-shell > .nav {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    height: auto;
+    min-height: 59px;
+    padding: 9px 16px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255,255,255,.09);
+  }
+  .site-shell > .nav .brand { margin: 0; }
+  .site-shell > .nav .nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    margin: 0;
+    padding: 12px 16px 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    border: 1px solid #3a3045;
+    border-top: 0;
+    border-radius: 0 0 14px 14px;
+    background: rgba(16,14,22,.98);
+    backdrop-filter: blur(18px);
+  }
+  .site-shell > .nav .nav-links.open { display: flex; }
+  .site-shell > .nav .nav-links::before { display: none; }
+  .site-shell > .nav .nav-links a {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 0 12px;
+    border-radius: 8px;
+  }
+  .site-shell > .nav .nav-actions {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .site-shell > .nav .nav-actions .account { display: none; }
+  .site-shell.command-page > .nav { position: relative; }
+  .site-shell.command-page .command-nav {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 14px;
+    width: 100%;
+    margin: 10px 0 0;
+    padding: 10px 0 2px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .site-shell.command-page .nav {
+    flex-wrap: wrap;
+  }
+}
