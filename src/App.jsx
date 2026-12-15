@@ -269,7 +269,7 @@ function MusicStudioPage() {
   const chart = useMemo(() => {
     const events = [];
     let seed = 37;
-    const count = difficulty === 'Easy' ? 105 : difficulty === 'Normal' ? 145 : difficulty === 'Hard' ? 175 : 205;
+    const count = difficulty === 'Easy' ? 240 : difficulty === 'Normal' ? 320 : difficulty === 'Hard' ? 370 : 430;
     for (let i = 0; i < count; i++) {
       seed = (seed * 9301 + 49297) % 233280;
       const lane = Math.floor((seed / 233280) * 5);
@@ -340,7 +340,9 @@ function MusicStudioPage() {
     const perfect = candidate.delta <= 0.085;
     const points = perfect ? 1000 : 500;
     setScore(value => value + points + Math.min(combo, 50) * 10);
-    setCombo(value => { const next = value + 1; setBestCombo(best => Math.max(best, next)); return next; });
+    const nextCombo = combo + 1;
+    setCombo(nextCombo);
+    setBestCombo(best => Math.max(best, nextCombo));
     setHits(current => ({ ...current, [perfect ? 'perfect' : 'good']: current[perfect ? 'perfect' : 'good'] + 1 }));
     setLastHit(perfect ? 'PERFECT' : 'GOOD');
   };
@@ -389,7 +391,7 @@ function MusicStudioPage() {
             {chart.filter(note => note.lane === lane && !notesRef.current.find(item => item.id === note.id)?.judged).map(note => {
               const remaining = note.time - clock;
               if (remaining > approach || remaining < -0.23) return null;
-              const top = Math.max(0, Math.min(100, ((approach - remaining) / approach) * 100));
+              const top = Math.max(0, Math.min(100, ((approach - remaining) / approach) * 86));
               return <i key={note.id} className="rhythm-note" style={{top:top+'%'}}/>;
             })}
             <div className="rhythm-hit-zone"/>
