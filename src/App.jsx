@@ -642,7 +642,7 @@ function LaunchedTokensPage() {
       {error && <div className="launched-error" role="alert">{error}</div>}
       {!loading && !error && records.length === 0 && <div className="launched-empty"><Music size={28}/><h2>No launches recorded yet.</h2><p>Tokens launched through Clanktune will appear here after their Base transactions are confirmed.</p><a className="primary-button" href="/command">Open Launch Studio</a></div>}
       <div className="launched-grid">{records.map((item) => <article className="launched-card" key={item.address}>
-        <div className="launched-card-head"><div className="launched-art">{item.image ? <img src={item.image} alt="" loading="lazy"/> : <Music size={24}/>}</div><div className="launched-card-title"><strong>{item.name}</strong><span>{'</div><span className="launched-status">LIVE</span></div>
+        <div className="launched-card-head"><div className="launched-art">{item.image ? <img src={item.image} alt="" loading="lazy"/> : <Music size={24}/>}</div><div className="launched-card-title"><strong>{item.name}</strong><span>{'$' + item.symbol} · BASE</span></div><span className="launched-status">LIVE</span></div>
         {item.trackTitle && <div className="launched-track"><span>CLANKTUNE RELEASE</span><strong>{item.trackTitle}</strong>{item.artist && <small>{item.artist}</small>}{item.audioUrl && <audio controls preload="none" src={item.audioUrl}>Audio playback is not supported.</audio>}</div>}
         {item.description && <p className="launched-description">{item.description}</p>}
         <div className="launched-card-meta"><span>CREATOR</span><code>{item.creator ? item.creator.slice(0,6)+'…'+item.creator.slice(-4) : '—'}</code></div>
