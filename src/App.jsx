@@ -310,6 +310,7 @@ function MusicStudioPage() {
   const audioRef = useRef(null);
   const frameRef = useRef(0);
   const notesRef = useRef([]);
+  const noteNodesRef = useRef(new Map());
   const [difficulty, setDifficulty] = useState('Normal');
   const [beatTimes, setBeatTimes] = useState([]);
   const [chartLoading, setChartLoading] = useState(true);
@@ -382,13 +383,28 @@ function MusicStudioPage() {
   }, []);
   useEffect(() => {
     if (!playing) { cancelAnimationFrame(frameRef.current); return; }
-    const tick = () => {
+    let lastUiUpdate = 0;
+    const tick = (frameTime) => {
       const now = audioRef.current?.currentTime || 0;
-      setClock(now);
       let missed = 0;
       notesRef.current.forEach(note => {
+        const node = noteNodesRef.current.get(note.id);
+        const remaining = note.time - now;
         if (!note.judged && now - note.time > 0.23) { note.judged = true; missed++; }
+        if (node) {
+          const visible = !note.judged && remaining <= approach && remaining >= -0.23;
+          node.style.visibility = visible ? 'visible' : 'hidden';
+          if (visible) {
+            const progress = Math.max(0, Math.min(1, (approach - remaining) / approach));
+            const laneHeight = node.parentElement?.clientHeight || 0;
+            node.style.transform = 'translate3d(0,' + (progress * laneHeight * 0.86) + 'px,0) translateY(-50%)';
+          }
+        }
       });
+      if (frameTime - lastUiUpdate >= 120) {
+        setClock(now);
+        lastUiUpdate = frameTime;
+      }
       if (missed) {
         setHits(current => ({ ...current, miss: current.miss + missed }));
         setCombo(0);
@@ -475,12 +491,15 @@ function MusicStudioPage() {
         <div className="rhythm-lanes">
           {keys.map((key, lane) => <div className="rhythm-lane" key={key} style={{'--lane-color':laneColors[lane]}}>
             <div className="rhythm-lane-glow"/>
-            {chart.filter(note => note.lane === lane && !notesRef.current[note.id]?.judged).map(note => {
-              const remaining = note.time - clock;
-              if (remaining > approach || remaining < -0.23) return null;
-              const top = Math.max(0, Math.min(100, ((approach - remaining) / approach) * 86));
-              return <i key={note.id} className="rhythm-note" style={{top:top+'%'}}/>;
-            })}
+            {chart.filter(note => note.lane === lane).map(note => <i
+              key={note.id}
+              className="rhythm-note"
+              ref={node => {
+                if (node) noteNodesRef.current.set(note.id, node);
+                else noteNodesRef.current.delete(note.id);
+              }}
+              style={{ visibility: 'hidden' }}
+            />)}
             <div className="rhythm-hit-zone"/>
             <button type="button" className="rhythm-hit-button" onPointerDown={event => { event.preventDefault(); hitLane(lane); }} aria-label={'Hit lane '+(lane+1)+', key '+key}><span>{key === 'SPACE' ? '●' : key}</span></button>
           </div>)}
