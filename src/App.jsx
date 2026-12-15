@@ -324,7 +324,7 @@ function MusicStudioPage() {
   const [lastHit, setLastHit] = useState('READY');
   const [finished, setFinished] = useState(false);
   const laneColors = ['#ff5478', '#ffc34d', '#65df9a', '#54b8ff', '#bd83ff'];
-  con  const chart = useMemo(() => {
+  const chart = useMemo(() => {
     const stride = difficulty === 'Easy' ? 2 : 1;
     return beatTimes.filter((_, index) => stride === 1 || index % stride === 0)
       .map((time, id) => ({ id, lane: (id * 3 + Math.floor(time * 2)) % 5, time }));
