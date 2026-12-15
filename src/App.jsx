@@ -498,7 +498,6 @@ function MusicStudioPage() {
                 if (node) noteNodesRef.current.set(note.id, node);
                 else noteNodesRef.current.delete(note.id);
               }}
-              style={{ visibility: 'hidden' }}
             />)}
             <div className="rhythm-hit-zone"/>
             <button type="button" className="rhythm-hit-button" onPointerDown={event => { event.preventDefault(); hitLane(lane); }} aria-label={'Hit lane '+(lane+1)+', key '+key}><span>{key === 'SPACE' ? '●' : key}</span></button>
