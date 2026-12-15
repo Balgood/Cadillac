@@ -1349,3 +1349,16 @@ button, input, select, textarea { letter-spacing: 0; }
   .nav-export-wallet svg{width:13px;height:13px}
   .wallet-export-button{min-height:32px;padding:0 12px;font-size:9px;gap:6px}
 }
+
+
+/* Official token contract card below the Discover actions */
+.hero-contract-card{width:min(100%,470px);margin-top:13px;padding:12px 14px;border:1px solid #3a3048;border-radius:9px;background:linear-gradient(110deg,#17121f,#100e14);box-shadow:0 8px 28px #0003}
+.hero-contract-card>span{display:flex;align-items:center;gap:8px;color:#9b91a7;font:8px 'DM Mono',monospace;letter-spacing:1px}
+.hero-contract-card>span i{width:4px;height:4px;border-radius:50%;background:#76dfca;display:inline-block}
+.hero-contract-card>div{display:flex;align-items:center;gap:10px;margin-top:9px}
+.hero-contract-copy{min-width:0;flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0;border:0;background:transparent;color:#d8c5ff;text-align:left}
+.hero-contract-copy strong{font:500 11px 'DM Mono',monospace;overflow-wrap:anywhere}
+.hero-contract-copy svg,.hero-contract-card a{flex:none;color:#b995ff}
+.hero-contract-card a{display:grid;place-items:center;width:30px;height:30px;border:1px solid #393044;border-radius:7px;text-decoration:none}
+.hero-contract-copy:hover,.hero-contract-card a:hover{color:#fff}
+@media(max-width:520px){.hero-contract-card{width:100%;padding:11px 12px}.hero-contract-copy strong{font-size:9px;letter-spacing:-.25px}}
