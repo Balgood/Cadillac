@@ -250,60 +250,83 @@ function musicErrorText(value, fallback) {
 }
 
 function detectRhythmOnsets(audioBuffer) {
+  // Analyze bass, midrange and treble separately so the chart follows more than kick drums.
   const sampleRate = audioBuffer.sampleRate;
   const channels = Array.from({ length: audioBuffer.numberOfChannels }, (_, i) => audioBuffer.getChannelData(i));
   const windowSize = 1024;
-  const lowCut = Math.exp(-2 * Math.PI * 45 / sampleRate);
-  const highCut = Math.exp(-2 * Math.PI * 180 / sampleRate);
+  const lowAlpha = 1 - Math.exp(-2 * Math.PI * 150 / sampleRate);
+  const highAlpha = 1 - Math.exp(-2 * Math.PI * 1200 / sampleRate);
   let low = 0;
-  let sub = 0;
-  let energy = 0;
+  let high = 0;
+  let energyBass = 0;
+  let energyMid = 0;
+  let energyTreble = 0;
   let count = 0;
-  const envelope = [];
+  const envelopes = { bass: [], mid: [], treble: [] };
   for (let i = 0; i < audioBuffer.length; i++) {
     let sample = 0;
     for (let c = 0; c < channels.length; c++) sample += channels[c][i] || 0;
     sample /= channels.length;
-    low = (1 - highCut) * sample + highCut * low;
-    sub = (1 - lowCut) * sample + lowCut * sub;
-    const band = low - sub;
-    energy += band * band;
+    low += lowAlpha * (sample - low);
+    high += highAlpha * (sample - high);
+    const bass = low;
+    const mid = high - low;
+    const treble = sample - high;
+    energyBass += bass * bass;
+    energyMid += mid * mid;
+    energyTreble += treble * treble;
     count++;
     if (count >= windowSize) {
-      envelope.push(Math.sqrt(energy / count));
-      energy = 0;
+      envelopes.bass.push(Math.sqrt(energyBass / count));
+      envelopes.mid.push(Math.sqrt(energyMid / count));
+      envelopes.treble.push(Math.sqrt(energyTreble / count));
+      energyBass = energyMid = energyTreble = 0;
       count = 0;
     }
   }
-  if (envelope.length < 8) return [];
-  const flux = envelope.map((value, i) => i ? Math.max(0, value - envelope[i - 1]) : 0);
-  const smoothed = flux.map((_, i) => (flux[i - 1] || 0) * 0.25 + flux[i] * 0.5 + (flux[i + 1] || 0) * 0.25);
-  const sorted = [...smoothed].sort((a, b) => a - b);
-  const globalFloor = sorted[Math.floor(sorted.length * 0.55)] || 0;
   const hopSeconds = windowSize / sampleRate;
-  const radius = Math.max(1, Math.round(0.65 / hopSeconds));
-  const candidates = [];
-  for (let i = 2; i < smoothed.length - 2; i++) {
-    if (smoothed[i] < smoothed[i - 1] || smoothed[i] <= smoothed[i + 1]) continue;
-    let sum = 0;
-    let sumSq = 0;
-    let n = 0;
-    for (let j = Math.max(0, i - radius); j <= Math.min(smoothed.length - 1, i + radius); j++) {
-      sum += smoothed[j];
-      sumSq += smoothed[j] * smoothed[j];
-      n++;
+  const rawEvents = [];
+  const bandConfig = [
+    { band: 'bass', lane: 0, floor: 1.65, local: 0.8, gap: 0.19 },
+    { band: 'mid', lane: 1, floor: 1.45, local: 0.65, gap: 0.14 },
+    { band: 'treble', lane: 3, floor: 1.5, local: 0.7, gap: 0.12 }
+  ];
+  for (const config of bandConfig) {
+    const envelope = envelopes[config.band];
+    if (envelope.length < 8) continue;
+    const flux = envelope.map((value, i) => i ? Math.max(0, value - envelope[i - 1]) : 0);
+    const smooth = flux.map((_, i) => (flux[i - 1] || 0) * 0.25 + flux[i] * 0.5 + (flux[i + 1] || 0) * 0.25);
+    const sorted = [...smooth].sort((a, b) => a - b);
+    const globalFloor = sorted[Math.floor(sorted.length * 0.55)] || 0;
+    const radius = Math.max(2, Math.round(0.5 / hopSeconds));
+    const candidates = [];
+    for (let i = 2; i < smooth.length - 2; i++) {
+      if (smooth[i] < smooth[i - 1] || smooth[i] <= smooth[i + 1]) continue;
+      let sum = 0, sumSq = 0, n = 0;
+      for (let j = Math.max(0, i - radius); j <= Math.min(smooth.length - 1, i + radius); j++) {
+        sum += smooth[j]; sumSq += smooth[j] * smooth[j]; n++;
+      }
+      const mean = sum / n;
+      const deviation = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
+      const threshold = Math.max(globalFloor * config.floor, mean + deviation * config.local);
+      if (smooth[i] > threshold) {
+        const lane = config.band === 'bass' ? 0 : config.band === 'mid' ? 1 + (candidates.length % 2) : 3 + (candidates.length % 2);
+        candidates.push({ time: i * hopSeconds, lane, band: config.band, strength: smooth[i] });
+      }
     }
-    const mean = sum / n;
-    const deviation = Math.sqrt(Math.max(0, sumSq / n - mean * mean));
-    const threshold = Math.max(globalFloor * 1.8, mean + deviation * 0.9);
-    if (smoothed[i] > threshold) candidates.push({ time: i * hopSeconds, strength: smoothed[i] });
+    const selected = [];
+    for (const item of candidates.sort((a, b) => b.strength - a.strength)) {
+      if (selected.every(existing => Math.abs(existing.time - item.time) > config.gap)) selected.push(item);
+    }
+    rawEvents.push(...selected);
   }
-  const selected = [];
-  for (const candidate of candidates.sort((a, b) => b.strength - a.strength)) {
-    if (selected.every(item => Math.abs(item.time - candidate.time) > 0.19)) selected.push(candidate);
-  }
-  return selected.sort((a, b) => a.time - b.time).map(item => item.time)
-    .filter(time => time > 0.15 && time < audioBuffer.duration - 0.1);
+  rawEvents.sort((a, b) => a.time - b.time);
+  const events = rawEvents.filter(item => item.time > 0.15 && item.time < audioBuffer.duration - 0.1);
+  return events.map((event, index) => {
+    const chord = events.some((other, otherIndex) => otherIndex !== index &&
+      other.band !== event.band && Math.abs(other.time - event.time) <= 0.045);
+    return { ...event, kind: chord ? 'chord' : 'tap' };
+  });
 }
 
 function MusicStudioPage() {
@@ -330,7 +353,7 @@ function MusicStudioPage() {
   const chart = useMemo(() => {
     const stride = difficulty === 'Easy' ? 2 : 1;
     return beatTimes.filter((_, index) => stride === 1 || index % stride === 0)
-      .map((time, id) => ({ id, lane: (id * 3 + Math.floor(time * 2)) % 5, time }));
+      .map((event, id) => ({ id, lane: event.lane, time: event.time, kind: event.kind, band: event.band }));
   }, [beatTimes, difficulty]);
   useEffect(() => {
     let cancelled = false;
@@ -474,7 +497,7 @@ function MusicStudioPage() {
         <p>A music rhythm challenge powered by Clanktune's original soundtrack. Follow the falling notes, build your combo, and chase a higher score.</p>
       </div>
       <div className="rhythm-toolbar">
-        <div><small>TRACK SELECTED</small><strong>ClankTune on Base</strong><small>{chartLoading ? 'ANALYZING AUDIO BEATS…' : chartError ? 'BEAT ANALYSIS ISSUE' : `${chart.length} AUDIO BEATS DETECTED`}</small></div>
+        <div><small>TRACK SELECTED</small><strong>ClankTune on Base</strong><small>{chartLoading ? 'ANALYZING AUDIO BEATS…' : chartError ? 'BEAT ANALYSIS ISSUE' : `${chart.length} BASS / MELODY EVENTS DETECTED`}</small></div>
         <label>DIFFICULTY<select value={difficulty} onChange={event => { if (playing) return; setDifficulty(event.target.value); resetGame(); }} disabled={playing}><option>Easy</option><option>Normal</option><option>Hard</option><option>Expert</option></select></label>
         <button type="button" className="rhythm-reset" onClick={resetGame}> <RotateCcw size={14}/> Reset</button>
       </div>
@@ -493,7 +516,7 @@ function MusicStudioPage() {
             <div className="rhythm-lane-glow"/>
             {chart.filter(note => note.lane === lane).map(note => <i
               key={note.id}
-              className="rhythm-note"
+              className={`rhythm-note ${note.kind === 'chord' ? 'is-chord' : ''} band-${note.band || 'bass'}`}
               ref={node => {
                 if (node) noteNodesRef.current.set(note.id, node);
                 else noteNodesRef.current.delete(note.id);
