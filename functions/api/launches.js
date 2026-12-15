@@ -27,6 +27,8 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   if (!env.CLANKTUNE_LAUNCHES) return fail('Launch archive storage is not configured yet. Add the CLANKTUNE_LAUNCHES KV binding in Cloudflare Pages.', 503);
   if (request.headers.get('content-length') && Number(request.headers.get('content-length')) > 12000) return fail('Launch record is too large.', 413);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (env.API_RATE_LIMITER && !(await env.API_RATE_LIMITER.limit({ key: 'launch-archive:' + ip })).success) return fail('Too many launch archive requests. Please try again later.', 429);
   let body;
   try { body = await request.json(); } catch { return fail('Invalid JSON request.'); }
   const address = String(body.address || '');
