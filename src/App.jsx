@@ -7,6 +7,7 @@ import { Clanker } from 'clanker-sdk/v5';
 import { createPublicClient, createWalletClient, custom, http, formatEther, parseEther, formatUnits, parseUnits, encodeFunctionData, erc20Abi } from 'viem';
 import { base } from 'viem/chains';
 import LegalPage from './LegalPage';
+import ChatPage from './ChatPage';
 
 const features = [
   { icon: Compass, title: 'Explore music tokens', body: 'Find fresh community tokens and music-led projects across Base.', action: 'Open Discover', target: 'market' },
@@ -1259,6 +1260,8 @@ export default function App() {
     } catch (error) { setSwapError(error?.shortMessage || error?.message || 'Swap failed. Check wallet activity before retrying.'); }
     finally { setSwapBusy(false); }
   };
+  const isChatPage = (window.location.pathname === '/ai' || window.location.pathname === '/ai/');
+  if (isChatPage) return <ChatPage />;
   const isLaunchedPage = (window.location.pathname === '/launched' || window.location.pathname === '/launched/');
   if (isLaunchedPage) return <LaunchedTokensPage />;
   const isLegalPage = (window.location.pathname === '/legal' || window.location.pathname === '/legal/');
@@ -1270,7 +1273,7 @@ export default function App() {
     <VantaBackground />
     <header className="nav">
       <a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clank<span className="brand-tune">Tune</span></span></a>
-      <nav className="nav-links command-nav"><a href="/">Home</a><a href="/studio">Rhythm Game</a><a href="/#market">Discover</a><a href="/launched">Launched Tokens</a><a href="/#analyze">Analyze</a></nav>
+      <nav className="nav-links command-nav"><a href="/">Home</a><a href="/studio">Rhythm Game</a><a href="/ai">AI Chat</a><a href="/#market">Discover</a><a href="/launched">Launched Tokens</a><a href="/#analyze">Analyze</a></nav>
       <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && embeddedWallet && <button type="button" className="nav-export-wallet" onClick={handleExportWallet}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => authenticated ? notify('Wallet connected on Base.') : login()} disabled={!privyReady}>{authenticated ? 'Wallet Connected' : 'Connect Wallet'} </button></div>
     </header>
     <section className="command-page-main">
@@ -1339,7 +1342,7 @@ export default function App() {
     <header className="nav">
       <a className="brand" href="#home" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clank<span className="brand-tune">Tune</span></span></a>
       <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
-        <a href="/studio" onClick={() => setMenuOpen(false)}>Rhythm Game</a><a href="/command" onClick={() => setMenuOpen(false)}>Launch Studio</a><a href="#tools" onClick={() => setMenuOpen(false)}>Explore</a><a href="#market" onClick={() => setMenuOpen(false)}>Discover</a><a href="/launched" onClick={() => setMenuOpen(false)}>Launched Tokens</a>
+        <a href="/studio" onClick={() => setMenuOpen(false)}>Rhythm Game</a><a href="/ai" onClick={() => setMenuOpen(false)}>AI Chat</a><a href="/command" onClick={() => setMenuOpen(false)}>Launch Studio</a><a href="#tools" onClick={() => setMenuOpen(false)}>Explore</a><a href="#market" onClick={() => setMenuOpen(false)}>Discover</a><a href="/launched" onClick={() => setMenuOpen(false)}>Launched Tokens</a>
       </nav>
       <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && <button type="button" className="nav-export-wallet" onClick={handleExportWallet}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => { window.location.href = '/command'; }} disabled={!privyReady}>{authenticated ? 'Launch App' : 'Launch Agent'} </button><button className="icon-button menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
