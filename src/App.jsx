@@ -250,71 +250,166 @@ function musicErrorText(value, fallback) {
 }
 
 function MusicStudioPage() {
-  const [prompt, setPrompt] = useState('');
-  const [lyrics, setLyrics] = useState('');
-  const [mode, setMode] = useState('simple');
-  const [instrumental, setInstrumental] = useState(false);
-  const [duration, setDuration] = useState('90');
-  const [genre, setGenre] = useState('Electronic');
-  const [mood, setMood] = useState('Energetic');
-  const [vocalStyle, setVocalStyle] = useState('Auto');
-  const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem('clanktune-music-library') || '[]'); } catch { return []; } });
-  const [busy, setBusy] = useState(false);
-  const [stage, setStage] = useState('');
-  const [error, setError] = useState('');
-  const [track, setTrack] = useState(null);
-  const [taskId, setTaskId] = useState('');
-  const [progress, setProgress] = useState(0);
-  const pollRef = useRef(null);
-  useEffect(() => { try { localStorage.setItem('clanktune-music-library', JSON.stringify(history.slice(0, 12))); } catch {} }, [history]);
-  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
-  const generate = async (event) => {
-    event.preventDefault(); setError(''); setTrack(null);
-    if (prompt.trim().length < 12) { setError('Describe the sound in at least 12 characters.'); return; }
-    setBusy(true); setProgress(5); setStage('Sending your brief to the music engine…');
-    try {
-      const response = await fetch('/api/music-generate', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({prompt:[prompt.trim(), mode==='custom' ? `Genre: ${genre}. Mood: ${mood}. Vocal style: ${vocalStyle}.` : ''].filter(Boolean).join(' '),lyrics:(instrumental || vocalStyle==='Instrumental')?'':lyrics.trim(),instrumental:instrumental || vocalStyle==='Instrumental',duration:Number(duration),mode}) });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(musicErrorText(payload.error, 'The music engine is not configured yet.'));
-      if (!payload.taskId) throw new Error('The music engine did not return a task ID.');
-      setTaskId(payload.taskId); setStage('Composing your track. This can take a few minutes…');
-      pollRef.current = setInterval(async () => {
-        try {
-          const statusResponse = await fetch('/api/music-status', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({taskId:payload.taskId})});
-          const statusPayload = await statusResponse.json().catch(() => ({}));
-          if (!statusResponse.ok) throw new Error(musicErrorText(statusPayload.error, 'Could not check generation status.'));
-          setProgress(Math.min(92,Math.max(12,Number(statusPayload.progress||0))));
-          if (statusPayload.status === 'succeeded' && statusPayload.audioUrl) {
-            clearInterval(pollRef.current); pollRef.current = null;
-            const completedTrack = {url:statusPayload.audioUrl,title:prompt.trim().split(/[,.!?]/)[0].slice(0,54)||'Untitled track',prompt:prompt.trim(),createdAt:new Date().toISOString(),taskId:payload.taskId};
-            setTrack(completedTrack);
-            setHistory(current => [completedTrack,...current.filter(item=>item.taskId!==payload.taskId)].slice(0,12));
-            setProgress(100); setStage('Your track is ready.'); setBusy(false);
-          } else if (statusPayload.status === 'failed') throw new Error(musicErrorText(statusPayload.error, 'Music generation failed.'));
-        } catch (pollError) {
-          clearInterval(pollRef.current); pollRef.current = null; setError(musicErrorText(pollError?.message, 'Generation status check failed.')); setStage('Generation stopped.'); setBusy(false);
-        }
-      },5000);
-    } catch (requestError) { setError(musicErrorText(requestError?.message, 'Could not start music generation.')); setStage(''); setBusy(false); }
+  const audioRef = useRef(null);
+  const frameRef = useRef(0);
+  const notesRef = useRef([]);
+  const [difficulty, setDifficulty] = useState('Normal');
+  const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [clock, setClock] = useState(0);
+  const [score, setScore] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
+  const [hits, setHits] = useState({ perfect: 0, good: 0, miss: 0 });
+  const [lastHit, setLastHit] = useState('READY');
+  const [finished, setFinished] = useState(false);
+  const laneColors = ['#ff5478', '#ffc34d', '#65df9a', '#54b8ff', '#bd83ff'];
+  const keys = ['D', 'F', 'SPACE', 'J', 'K'];
+  const approach = difficulty === 'Expert' ? 1.45 : difficulty === 'Hard' ? 1.7 : difficulty === 'Easy' ? 2.25 : 1.95;
+  const chart = useMemo(() => {
+    const events = [];
+    let seed = 37;
+    const count = difficulty === 'Easy' ? 105 : difficulty === 'Normal' ? 145 : difficulty === 'Hard' ? 175 : 205;
+    for (let i = 0; i < count; i++) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const lane = Math.floor((seed / 233280) * 5);
+      const sync = i % 7 === 4 ? 0.13 : 0;
+      events.push({ id: i, lane, time: 2.2 + i * (difficulty === 'Easy' ? 0.78 : difficulty === 'Normal' ? 0.58 : difficulty === 'Hard' ? 0.49 : 0.42) + sync });
+    }
+    return events;
+  }, [difficulty]);
+  useEffect(() => { notesRef.current = chart.map(note => ({ ...note, judged: false })); }, [chart]);
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onPlay = () => { setPlaying(true); setStarted(true); setFinished(false); };
+    const onPause = () => setPlaying(false);
+    const onEnded = () => { setPlaying(false); setFinished(true); };
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('ended', onEnded);
+    return () => {
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('ended', onEnded);
+    };
+  }, []);
+  useEffect(() => {
+    if (!playing) { cancelAnimationFrame(frameRef.current); return; }
+    const tick = () => {
+      const now = audioRef.current?.currentTime || 0;
+      setClock(now);
+      let missed = 0;
+      notesRef.current.forEach(note => {
+        if (!note.judged && now - note.time > 0.23) { note.judged = true; missed++; }
+      });
+      if (missed) {
+        setHits(current => ({ ...current, miss: current.miss + missed }));
+        setCombo(0);
+        setLastHit('MISS');
+      }
+      frameRef.current = requestAnimationFrame(tick);
+    };
+    frameRef.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameRef.current);
+  }, [playing]);
+  const resetGame = () => {
+    const audio = audioRef.current;
+    if (audio) { audio.pause(); audio.currentTime = 0; }
+    notesRef.current = chart.map(note => ({ ...note, judged: false }));
+    setClock(0); setScore(0); setCombo(0); setBestCombo(0);
+    setHits({ perfect: 0, good: 0, miss: 0 });
+    setLastHit('READY'); setStarted(false); setFinished(false);
   };
-  return <main className="site-shell music-studio-page"><VantaBackground/>
-    <header className="nav"><a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a><nav className="nav-links"><a href="/">Home</a><a href="/command">Launch Studio</a><a href="/#market">Discover</a></nav><div className="nav-actions"><a className="launch-button" href="/command">Launch App <ArrowUpRight size={14}/></a></div></header>
-    <section className="music-studio-wrap"><a className="command-back" href="/">← Back to Clanktune</a>
-      <div className="music-studio-heading"><span className="eyebrow"><span className="eyebrow-dot"/> AI MUSIC GENERATION / ACE-STEP</span><h1>Make your next<br/><em>sound.</em></h1><p>Turn a written idea into an original track. Describe the sound, shape the lyrics, and let Clanktune compose.</p></div>
-      <form className="music-create-panel" onSubmit={generate}>
-        <div className="music-mode-tabs"><button type="button" className={mode==='simple'?'active':''} onClick={()=>setMode('simple')}>Simple mode</button><button type="button" className={mode==='custom'?'active':''} onClick={()=>setMode('custom')}>Custom mode</button></div>
-        <label className="music-field"><span>DESCRIBE YOUR SONG</span><textarea value={prompt} onChange={e=>setPrompt(e.target.value)} maxLength={1500} rows={4} placeholder="A euphoric electronic dance track with shimmering synths, deep bass, a memorable melodic hook, and a powerful festival-ready drop…" required/></label>
-        {mode==='custom' && <><div className="music-options music-style-options"><label><span>GENRE</span><select value={genre} onChange={e=>setGenre(e.target.value)}><option>Electronic</option><option>Pop</option><option>Hip-hop</option><option>R&B</option><option>Rock</option><option>House</option><option>Techno</option><option>Ambient</option><option>Cinematic</option><option>Lo-fi</option><option>Orchestral</option></select></label><label><span>MOOD</span><select value={mood} onChange={e=>setMood(e.target.value)}><option>Energetic</option><option>Emotional</option><option>Dreamy</option><option>Dark</option><option>Uplifting</option><option>Chill</option><option>Epic</option><option>Melancholic</option></select></label><label><span>VOCAL STYLE</span><select value={vocalStyle} onChange={e=>setVocalStyle(e.target.value)}><option>Auto</option><option>Male vocals</option><option>Female vocals</option><option>Duet</option><option>Choir</option><option>Instrumental</option></select></label></div><label className="music-field"><span>LYRICS <small>OPTIONAL</small></span><textarea value={lyrics} onChange={e=>setLyrics(e.target.value)} maxLength={6000} rows={6} placeholder="[Verse 1]&#10;Write your lyrics here…"/></label><div className="music-options"><label><span>TRACK LENGTH</span><select value={duration} onChange={e=>setDuration(e.target.value)}><option value="60">1 minute</option><option value="90">1.5 minutes</option><option value="120">2 minutes</option><option value="180">3 minutes</option></select></label><label className="music-check"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/> Instrumental only</label></div></> }
-        {mode==='simple' && <label className="music-check"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/> Instrumental only</label>}
-        <button className="music-generate-button" type="submit" disabled={busy}><WandSparkles size={17}/>{busy?'Creating your track…':'Generate music'}<span>↗</span></button>
-        <p className="music-engine-note">Powered by ACE-Step open-source music generation. Generation availability depends on the connected GPU server.</p>
-        {busy && <div className="music-progress"><div><span>{stage}</span><strong>{progress}%</strong></div><i><b style={{width:progress+'%'}}/></i></div>}
-        {error && <p className="music-error" role="alert">{error}</p>}
-      </form>
-      {track && <section className="music-result-panel"><div className="music-result-title"><div className="music-result-art"><Music size={28}/></div><div><span className="eyebrow">YOUR NEW CREATION</span><h2>{track.title}</h2><p>Generated with ACE-Step · Task {taskId.slice(0,8)}</p></div></div><audio controls preload="metadata" src={track.url}/><a className="music-download" href={track.url} download><Download size={15}/> Download track</a></section>}
-      {history.length>0 && <section className="music-library"><div className="music-library-head"><div><span className="eyebrow">YOUR WORKSPACE</span><h2>Recent creations</h2></div><span>{history.length} saved locally</span></div><div className="music-library-list">{history.map((item,index)=><article className="music-library-item" key={item.taskId||item.url+index}><div className="music-library-icon"><Music size={17}/></div><div className="music-library-meta"><strong>{item.title}</strong><small>{new Date(item.createdAt).toLocaleDateString()} · {item.prompt}</small></div><audio controls preload="none" src={item.url}/><a href={item.url} download aria-label={`Download ${item.title}`}><Download size={15}/></a></article>)}</div><button type="button" className="music-library-clear" onClick={()=>{if(window.confirm('Clear your locally saved music list?'))setHistory([]);}}>Clear library</button></section>}
-      <div className="music-studio-foot"><span>OPEN MODEL / ORIGINAL CREATIONS</span><span>CLANKTUNE MUSIC LAB</span></div>
-    </section><footer className="footer section-wrap"><a className="brand" href="/"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a><span>BUILT ON BASE <i/> MADE FOR ONCHAIN</span><a href="/command">LAUNCH STUDIO ↑</a></footer>
+  const startGame = async () => {
+    if (finished || started) resetGame();
+    const audio = audioRef.current;
+    if (!audio) return;
+    try { await audio.play(); } catch { setLastHit('TAP PLAY TO START'); }
+  };
+  const hitLane = (lane) => {
+    if (!playing || !audioRef.current) return;
+    const now = audioRef.current.currentTime;
+    const candidate = notesRef.current
+      .filter(note => !note.judged && note.lane === lane)
+      .map(note => ({ note, delta: Math.abs(note.time - now) }))
+      .filter(item => item.delta <= 0.23)
+      .sort((a, b) => a.delta - b.delta)[0];
+    if (!candidate) { setLastHit('NO NOTE'); return; }
+    candidate.note.judged = true;
+    const perfect = candidate.delta <= 0.085;
+    const points = perfect ? 1000 : 500;
+    setScore(value => value + points + Math.min(combo, 50) * 10);
+    setCombo(value => { const next = value + 1; setBestCombo(best => Math.max(best, next)); return next; });
+    setHits(current => ({ ...current, [perfect ? 'perfect' : 'good']: current[perfect ? 'perfect' : 'good'] + 1 }));
+    setLastHit(perfect ? 'PERFECT' : 'GOOD');
+  };
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.repeat || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      const map = { d: 0, f: 1, ' ': 2, j: 3, k: 4 };
+      const lane = map[event.key.toLowerCase()];
+      if (lane !== undefined) { event.preventDefault(); hitLane(lane); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const total = hits.perfect + hits.good + hits.miss;
+  const accuracy = total ? Math.round(((hits.perfect + hits.good * 0.5) / total) * 100) : 100;
+  const progress = Math.min(100, (clock / 190) * 100);
+  return <main className="site-shell music-studio-page rhythm-page"><VantaBackground/>
+    <header className="nav">
+      <a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a>
+      <nav className="nav-links"><a href="/">Home</a><a href="/command">Launch Studio</a><a href="/#market">Discover</a></nav>
+      <div className="nav-actions"><a className="launch-button" href="/command">Launch App <ArrowUpRight size={14}/></a></div>
+    </header>
+    <section className="rhythm-wrap">
+      <a className="command-back" href="/">← Back to Clanktune</a>
+      <div className="rhythm-heading">
+        <span className="eyebrow"><span className="eyebrow-dot"/> CLANKTUNE ARCADE / RHYTHM GAME</span>
+        <h1>Feel the beat.<br/><em>Hit the notes.</em></h1>
+        <p>A music rhythm challenge powered by Clanktune's original soundtrack. Follow the falling notes, build your combo, and chase a higher score.</p>
+      </div>
+      <div className="rhythm-toolbar">
+        <div><small>TRACK SELECTED</small><strong>ClankTune on Base</strong></div>
+        <label>DIFFICULTY<select value={difficulty} onChange={event => { if (playing) return; setDifficulty(event.target.value); resetGame(); }} disabled={playing}><option>Easy</option><option>Normal</option><option>Hard</option><option>Expert</option></select></label>
+        <button type="button" className="rhythm-reset" onClick={resetGame}> <RotateCcw size={14}/> Reset</button>
+      </div>
+      <div className="rhythm-stats">
+        <div><small>SCORE</small><strong>{score.toLocaleString('en-US')}</strong></div>
+        <div><small>COMBO</small><strong>{combo}x</strong></div>
+        <div><small>ACCURACY</small><strong>{accuracy}%</strong></div>
+        <div><small>BEST COMBO</small><strong>{bestCombo}x</strong></div>
+      </div>
+      <div className="rhythm-game-frame">
+        <div className="rhythm-game-top"><span><i/> LIVE RHYTHM SESSION</span><strong>{lastHit}</strong><span>{Math.floor(clock/60).toString().padStart(2,'0')}:{Math.floor(clock%60).toString().padStart(2,'0')}</span></div>
+        <div className="rhythm-lanes">
+          {keys.map((key, lane) => <div className="rhythm-lane" key={key} style={{'--lane-color':laneColors[lane]}}>
+            <div className="rhythm-lane-glow"/>
+            {chart.filter(note => note.lane === lane && !notesRef.current.find(item => item.id === note.id)?.judged).map(note => {
+              const remaining = note.time - clock;
+              if (remaining > approach || remaining < -0.23) return null;
+              const top = Math.max(0, Math.min(100, ((approach - remaining) / approach) * 100));
+              return <i key={note.id} className="rhythm-note" style={{top:top+'%'}}/>;
+            })}
+            <div className="rhythm-hit-zone"/>
+            <button type="button" className="rhythm-hit-button" onPointerDown={event => { event.preventDefault(); hitLane(lane); }} aria-label={'Hit lane '+(lane+1)+', key '+key}><span>{key === 'SPACE' ? '●' : key}</span></button>
+          </div>)}
+        </div>
+        {!playing && <div className="rhythm-overlay">
+          <div className="rhythm-overlay-card">
+            <span className="eyebrow">CLANKTUNE ORIGINAL SOUNDTRACK</span>
+            <h2>{finished ? 'Run complete.' : started ? 'Paused.' : 'Ready to play?'}</h2>
+            <p>{finished ? 'Nice run. Reset the track and try to beat your score.' : 'Press the start button, then hit each note as it reaches the glowing line.'}</p>
+            <button type="button" className="rhythm-start" onClick={startGame}><Play size={15} fill="currentColor"/> {finished || started ? 'Play again' : 'Start game'}</button>
+          </div>
+        </div>}
+        <div className="rhythm-game-bottom"><span>PERFECT <b>{hits.perfect}</b></span><span>GOOD <b>{hits.good}</b></span><span>MISS <b>{hits.miss}</b></span></div>
+      </div>
+      <div className="rhythm-audio-panel"><div><span className="eyebrow">NOW PLAYING</span><strong>ClankTune on Base</strong><small>Original Clanktune soundtrack</small></div><audio ref={audioRef} src="/audio/clanktune-featured.mp3" controls preload="metadata"/></div>
+      <div className="rhythm-help"><strong>HOW TO PLAY</strong><span>Keyboard: D · F · SPACE · J · K</span><span>Mobile: tap the five colored lane buttons</span><span>Hit near the glowing line for PERFECT or GOOD timing.</span></div>
+      <footer className="footer"><a className="brand" href="/"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt=""/></span><span>Clanktune</span></a><span>BUILT ON BASE <i/> MADE FOR ONCHAIN</span><a href="/command">LAUNCH STUDIO ↑</a></footer>
+    </section>
   </main>;
 }
 
@@ -801,7 +896,7 @@ export default function App() {
     <VantaBackground />
     <header className="nav">
       <a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clanktune</span></a>
-      <nav className="nav-links command-nav"><a href="/">Home</a><a href="/studio">AI Music</a><a href="/#market">Discover</a><a href="/#analyze">Analyze</a></nav>
+      <nav className="nav-links command-nav"><a href="/">Home</a><a href="/studio">Rhythm Game</a><a href="/#market">Discover</a><a href="/#analyze">Analyze</a></nav>
       <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button><button className="launch-button" onClick={() => authenticated ? notify('Wallet connected on Base.') : login()} disabled={!privyReady}>{authenticated ? 'Wallet Connected' : 'Connect Wallet'} <ArrowUpRight size={14}/></button></div>
     </header>
     <section className="command-page-main">
@@ -870,7 +965,7 @@ export default function App() {
     <header className="nav">
       <a className="brand" href="#home" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clanktune</span></a>
       <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
-        <a href="/studio" onClick={() => setMenuOpen(false)}>AI Music</a><a href="/command" onClick={() => setMenuOpen(false)}>Launch Studio</a><a href="#tools" onClick={() => setMenuOpen(false)}>Explore</a><a href="#market" onClick={() => setMenuOpen(false)}>Discover</a><a href="#roadmap" onClick={() => setMenuOpen(false)}>Roadmap</a>
+        <a href="/studio" onClick={() => setMenuOpen(false)}>Rhythm Game</a><a href="/command" onClick={() => setMenuOpen(false)}>Launch Studio</a><a href="#tools" onClick={() => setMenuOpen(false)}>Explore</a><a href="#market" onClick={() => setMenuOpen(false)}>Discover</a><a href="#roadmap" onClick={() => setMenuOpen(false)}>Roadmap</a>
       </nav>
       <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button><button className="launch-button" onClick={() => { window.location.href = '/command'; }} disabled={!privyReady}>{authenticated ? 'Launch App' : 'Launch Agent'} <ArrowUpRight size={14}/></button><button className="icon-button menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
