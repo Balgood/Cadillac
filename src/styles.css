@@ -1362,3 +1362,7 @@ button, input, select, textarea { letter-spacing: 0; }
 .hero-contract-card a{display:grid;place-items:center;width:30px;height:30px;border:1px solid #393044;border-radius:7px;text-decoration:none}
 .hero-contract-copy:hover,.hero-contract-card a:hover{color:#fff}
 @media(max-width:520px){.hero-contract-card{width:100%;padding:11px 12px}.hero-contract-copy strong{font-size:9px;letter-spacing:-.25px}}
+/* Pill-shaped controls for the official token contract */
+.hero-contract-copy{padding:8px 13px;border:1px solid #393044;border-radius:999px;background:#1b1524;cursor:pointer}
+.hero-contract-card a{width:36px;height:36px;border-radius:999px}
+.hero-contract-copy:focus-visible,.hero-contract-card a:focus-visible{outline:2px solid #b995ff;outline-offset:3px}
