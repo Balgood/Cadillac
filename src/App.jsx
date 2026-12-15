@@ -657,7 +657,7 @@ function LaunchedTokensPage() {
 }
 
 export default function App() {
-  const { ready: privyReady, authenticated, user, login, logout, exportWallet } = usePrivy();
+  const { ready: privyReady, authenticated, user, login, logout, exportWallet, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
   const embeddedWallet = wallets?.find(wallet => wallet.walletClientType === 'privy');
   const connectedWallet = embeddedWallet || wallets?.[0];
@@ -702,6 +702,7 @@ export default function App() {
   const [walletTab, setWalletTab] = useState('portfolio');
   const [nativeBalance, setNativeBalance] = useState('0');
   const [walletBusy, setWalletBusy] = useState(false);
+  const exportInProgress = useRef(false);
   const [walletError, setWalletError] = useState('');
   const [walletTx, setWalletTx] = useState('');
   const [sendAsset, setSendAsset] = useState('ETH');
@@ -783,6 +784,42 @@ export default function App() {
   const filtered = useMemo(() => { const matches = tokens.filter(t => (t.name + ' ' + t.ticker + ' ' + (t.address || '')).toLowerCase().includes(query.toLowerCase())); return tab === 'Watchlist' ? matches.filter(t => watchlist.includes(t.address || t.ticker)) : matches; }, [tokens, query, tab, watchlist]);
   const toggleWatchlist = (token) => { const key = token.address || token.ticker; setWatchlist(current => current.includes(key) ? current.filter(item => item !== key) : [...current, key]); };
   const notify = (msg) => { setNotice(msg); window.setTimeout(() => setNotice(''), 2800); };
+  const handleExportWallet = async () => {
+    if (exportInProgress.current) return;
+    if (!privyReady || !authenticated) {
+      setWalletError('Your Privy session is not ready. Please reconnect your wallet and try again.');
+      return;
+    }
+    if (!embeddedWallet) {
+      setWalletError('This account does not have a Clanktune embedded wallet to export.');
+      return;
+    }
+    exportInProgress.current = true;
+    setWalletError('');
+    try {
+      // Refresh/validate the Privy session before opening the sensitive export flow.
+      let accessToken = await getAccessToken();
+      if (!accessToken) throw new Error('Privy could not refresh your access token. Please sign in again.');
+      try {
+        await exportWallet();
+      } catch (firstError) {
+        const message = String(firstError?.message || firstError || '');
+        if (!/access token|auth token|unauthorized|401|session/i.test(message)) throw firstError;
+        // A stale session can race the first token refresh; refresh once and retry.
+        await new Promise(resolve => window.setTimeout(resolve, 500));
+        accessToken = await getAccessToken();
+        if (!accessToken) throw firstError;
+        await exportWallet();
+      }
+    } catch (error) {
+      const message = String(error?.message || '');
+      setWalletError(/access token|auth token|unauthorized|401|session/i.test(message)
+        ? 'Privy session expired or could not be verified. Sign out, reconnect your wallet, then try Export Wallet again.'
+        : message || 'Wallet export was cancelled or unavailable.');
+    } finally {
+      exportInProgress.current = false;
+    }
+  };
   const submitCommand = (e) => {
     e.preventDefault();
     const raw = command.trim();
@@ -1189,7 +1226,7 @@ export default function App() {
     <header className="nav">
       <a className="brand" href="/" aria-label="Clanktune home"><span className="brand-face"><img src="https://iili.io/ouuhkLx.jpg" alt="" /></span><span>Clank<span className="brand-tune">Tune</span></span></a>
       <nav className="nav-links command-nav"><a href="/">Home</a><a href="/studio" onClick={event => { event.preventDefault(); notify("Rhythm Game will unlock after a ClankTune token has been successfully launched."); }}>Rhythm Game</a><a href="/#market">Discover</a><a href="/launched">Launched Tokens</a><a href="/#analyze">Analyze</a></nav>
-      <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && <button type="button" className="nav-export-wallet" onClick={async () => { try { await exportWallet(); } catch (error) { notify(error?.message || 'Wallet export is unavailable for this connected account.'); } }}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => authenticated ? notify('Wallet connected on Base.') : login()} disabled={!privyReady}>{authenticated ? 'Wallet Connected' : 'Connect Wallet'} </button></div>
+      <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && <button type="button" className="nav-export-wallet" onClick={handleExportWallet}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => authenticated ? notify('Wallet connected on Base.') : login()} disabled={!privyReady}>{authenticated ? 'Wallet Connected' : 'Connect Wallet'} </button></div>
     </header>
     <section className="command-page-main">
       <div className="command-page-intro"><a href="/" className="command-back">← Back to Clanktune</a><div className="eyebrow"><span className="eyebrow-dot"/> TOKEN LAUNCH / BASE MAINNET</div><h1>Launch<br/><em>Studio.</em></h1><p>Turn your music community into an onchain drop. Set your token identity, connect your wallet, and launch through Clanker on Base.</p><div className="command-trust"><ShieldCheck size={14}/> Your wallet signs every on-chain transaction.</div></div>
@@ -1198,7 +1235,7 @@ export default function App() {
         <section className="wallet-dashboard">
           <div className="wallet-dash-head"><div><span className="eyebrow">PRIVY EMBEDDED WALLET</span><h2>Wallet <em>overview.</em></h2></div><button type="button" className="wallet-refresh" disabled={!authenticated || walletBusy} onClick={loadWalletPortfolio}>↻ Refresh</button></div>
           {!authenticated ? <div className="wallet-connect-prompt"><p>Connect your wallet to manage the ETH and tokens behind your next onchain release.</p><button type="button" className="launch-button" onClick={login}>Connect wallet </button></div> : <>
-            <div className="wallet-address-card"><small>YOUR BASE ADDRESS</small><strong>{walletAddress}</strong><div><button type="button" onClick={() => {navigator.clipboard?.writeText(walletAddress);notify('Wallet address copied.');}}>Copy address</button>{embeddedWallet && <button type="button" className="wallet-export-button" onClick={async () => { try { await exportWallet(); } catch (error) { setWalletError(error?.message || 'Wallet export was cancelled or unavailable.'); } }}> <Download size={14}/> Export wallet</button>}<a href={'https://basescan.org/address/'+walletAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a></div></div>
+            <div className="wallet-address-card"><small>YOUR BASE ADDRESS</small><strong>{walletAddress}</strong><div><button type="button" onClick={() => {navigator.clipboard?.writeText(walletAddress);notify('Wallet address copied.');}}>Copy address</button>{embeddedWallet && <button type="button" className="wallet-export-button" onClick={handleExportWallet}> <Download size={14}/> Export wallet</button>}<a href={'https://basescan.org/address/'+walletAddress} target="_blank" rel="noreferrer">View on BaseScan ↗</a></div></div>
             <div className="wallet-balance-grid"><div><small>BASE ETH BALANCE</small><strong>{Number(nativeBalance).toFixed(6)} ETH</strong><span>Native asset · Base</span></div>{customToken && <div><small>{customToken.symbol} BALANCE</small><strong>{Number(customTokenBalance).toLocaleString('en-US',{maximumFractionDigits:6})} {customToken.symbol}</strong><span>ERC-20 · Base</span></div>}</div>
             <div className="wallet-tabs"><button className={walletTab==='portfolio'?'active':''} onClick={()=>setWalletTab('portfolio')}>Portfolio</button><button className={walletTab==='receive'?'active':''} onClick={()=>setWalletTab('receive')}>Receive</button><button className={walletTab==='send'?'active':''} onClick={()=>setWalletTab('send')}>Send</button><button className={walletTab==='swap'?'active':''} onClick={()=>setWalletTab('swap')}>Swap</button></div>
             {walletTab==='portfolio' && <div className="wallet-tab-panel"><div className="wallet-asset-row"><span className="wallet-coin">Ξ</span><div><strong>Ethereum</strong><small>ETH · Base</small></div><b>{Number(nativeBalance).toFixed(6)} ETH</b></div>{customToken && <div className="wallet-asset-row"><span className="wallet-coin token-coin">{customToken.symbol.slice(0,2)}</span><div><strong>{customToken.symbol}</strong><small>{customToken.address.slice(0,8)}…{customToken.address.slice(-6)}</small></div><b>{Number(customTokenBalance).toLocaleString('en-US',{maximumFractionDigits:6})}</b></div>}<div className="wallet-add-token"><input value={tokenContractInput} onChange={e=>setTokenContractInput(e.target.value)} placeholder="Add ERC-20 contract address"/><button type="button" onClick={addPortfolioToken} disabled={walletBusy}>Add token</button></div><small className="wallet-footnote">ETH balance is read directly from Base. Add an ERC-20 contract to inspect its balance. Token prices and total USD valuation are not yet available in this wallet view.</small></div>}
@@ -1259,7 +1296,7 @@ export default function App() {
       <nav className={menuOpen ? 'nav-links open' : 'nav-links'}>
         <a href="/studio" onClick={event => { event.preventDefault(); setMenuOpen(false); notify("Rhythm Game will unlock after a ClankTune token has been successfully launched."); }}>Rhythm Game</a><a href="/command" onClick={() => setMenuOpen(false)}>Launch Studio</a><a href="#tools" onClick={() => setMenuOpen(false)}>Explore</a><a href="#market" onClick={() => setMenuOpen(false)}>Discover</a><a href="/launched" onClick={() => setMenuOpen(false)}>Launched Tokens</a>
       </nav>
-      <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && <button type="button" className="nav-export-wallet" onClick={async () => { try { await exportWallet(); } catch (error) { notify(error?.message || 'Wallet export is unavailable for this connected account.'); } }}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => { window.location.href = '/command'; }} disabled={!privyReady}>{authenticated ? 'Launch App' : 'Launch Agent'} </button><button className="icon-button menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button></div>
+      <div className="nav-actions"><button className="icon-button account" onClick={() => authenticated ? logout() : login()} aria-label="Wallet account">{authenticated ? <span className="wallet-short">{shortAddress}</span> : <Wallet size={17}/>}</button>{authenticated && <button type="button" className="nav-export-wallet" onClick={handleExportWallet}><Download size={14}/> Export wallet</button>}<button className="launch-button" onClick={() => { window.location.href = '/command'; }} disabled={!privyReady}>{authenticated ? 'Launch App' : 'Launch Agent'} </button><button className="icon-button menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X/> : <Menu/>}</button></div>
     </header>
     <section className="hero section-wrap" id="home">
       <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-dot"/> MUSIC CULTURE, ON BASE</div><h1>Music has a new home.<br/><em>Onchain.</em></h1><p className="hero-lede">Clanktune brings music culture to Base — a place to discover music-led tokens, launch a community asset, and give every release an onchain home.</p><div className="hero-actions"><button className="secondary-button" onClick={() => scrollTo('market')}>Discover </button><button className="secondary-button" onClick={() => scrollTo('analyze')}>Token Scanner</button></div><div className="hero-meta"><span className="base-orb"><CircleDot size={12}/></span> MUSIC CULTURE <i/> POWERED BY BASE</div></div>
