@@ -40,7 +40,8 @@ async function tokenCall(address, selector) {
   catch { return null; }
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequest({ request, env }) {
+  if (request.method !== 'POST') return jsonError('Method not allowed.', 405);
   try {
     const length = Number(request.headers.get('content-length') || 0);
     if (length > MAX_BODY_BYTES) return jsonError('Request body is too large.', 413);
@@ -91,9 +92,4 @@ export async function onRequestPost({ request, env }) {
   } catch {
     return jsonError('Unable to analyze this Base address right now.', 502);
   }
-}
-
-export async function onRequest({ request }) {
-  if (request.method !== 'POST') return jsonError('Method not allowed.', 405);
-  return jsonError('Method not allowed.', 405);
 }
