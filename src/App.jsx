@@ -892,8 +892,18 @@ export default function App() {
     setAnalysisLoading(true);
     try {
       const response = await fetch('/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: analysisAddress.trim() }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Address analysis failed.');
+      const contentType = response.headers.get('content-type') || '';
+      const responseText = await response.text();
+      let data;
+      if (contentType.toLowerCase().includes('application/json')) {
+        try { data = JSON.parse(responseText); }
+        catch { throw new Error('Address analysis returned an invalid JSON response. Please try again.'); }
+      } else {
+        throw new Error(response.status === 404
+          ? 'Address analysis API is not available on this deployment yet. Please try again shortly.'
+          : 'Address analysis service returned a webpage instead of data. Please try again shortly.');
+      }
+      if (!response.ok) throw new Error(data?.error || 'Address analysis failed.');
       setAnalysis(data);
     } catch (error) { setAnalysisError(error.message || 'Unable to analyze this address.'); }
     finally { setAnalysisLoading(false); }
