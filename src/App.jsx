@@ -876,7 +876,7 @@ export default function App() {
     symbol: deploymentDraft.symbol.trim().toUpperCase(),
     ...(deploymentDraft.image.trim() ? { image: deploymentDraft.image.trim() } : {}),
     metadata: {
-      description: ['Launched via Clanktune — The Onchain Music Launchpad.', 'Clanktune brings music and onchain creativity together on Base.', deploymentDraft.description.trim().replace(/https?:\\/\\/ik\\.imagekit\\.io\\/\\S+/gi, '').replace(/^\\s*(?:Track|Artist|Listen)\\s*:.*$/gim, '').trim()].filter(Boolean).join('\\n\\n'),
+      description: ['Launched via Clanktune — The Onchain Music Launchpad.', 'Clanktune brings music and onchain creativity together on Base.', deploymentDraft.description.trim().replace(/https?:\/\/ik\.imagekit\.io\/\S+/gi, '').replace(/^\s*(?:Track|Artist|Listen)\s*:.*$/gim, '').trim()].filter(Boolean).join('\\n\\n'),
       socialMediaUrls: deploymentDraft.socialUrl.trim() ? [{ platform: 'x', url: deploymentDraft.socialUrl.trim() }] : [],
       auditUrls: []
     },
