@@ -595,6 +595,35 @@ function MusicStudioPage() {
 
 function LaunchedTokensPage() {
   const [records, setRecords] = useState([]);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState('');
+  const [recovery, setRecovery] = useState({
+    txHash: '0x55930d11b1094d8d8d0609e99ae728db408f896572413177992d77056180d42c',
+    address: '0x5E320eA6278107968C119942E57d876c5F922AcC',
+    creator: '0x2F7Df37D0d7A456559d285437fcB55e97Fde6702',
+    name: 'Clanktune',
+    symbol: 'TUNE'
+  });
+  const restoreLaunch = async (event) => {
+    event.preventDefault();
+    setRecoveryBusy(true);
+    setRecoveryMessage('');
+    try {
+      const response = await fetch('/api/launches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...recovery, image: '', trackTitle: '', artist: '', audioUrl: '' })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Unable to restore this launch.');
+      setRecoveryMessage('Launch successfully restored to the archive.');
+      await load();
+    } catch (err) {
+      setRecoveryMessage(err.message || 'Unable to restore this launch.');
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -641,6 +670,15 @@ function LaunchedTokensPage() {
       {loading && <div className="market-status">LOADING CLANKTUNE LAUNCHES…</div>}
       {error && <div className="launched-error" role="alert">{error}</div>}
       {!loading && !error && records.length === 0 && <div className="launched-empty"><Music size={28}/><h2>No launches recorded yet.</h2><p>Tokens launched through Clanktune will appear here after their Base transactions are confirmed.</p><a className="primary-button" href="/command">Open Launch Studio</a></div>}
+      <form onSubmit={restoreLaunch} style={{margin:'22px 0',padding:'18px',border:'1px solid rgba(255,255,255,.12)',borderRadius:'16px',background:'rgba(255,255,255,.035)'}}>
+        <div style={{fontSize:'11px',letterSpacing:'.14em',fontWeight:800,marginBottom:'8px'}}>RESTORE A VERIFIED LAUNCH</div>
+        <p style={{fontSize:'13px',opacity:.72,margin:'0 0 14px'}}>Re-save a confirmed Clanktune launch if its archive entry was missed. The transaction is verified on Base before it is stored.</p>
+        {Object.entries(recovery).map(([key,value]) => <label key={key} style={{display:'block',fontSize:'11px',opacity:.8,marginBottom:'9px',textTransform:'uppercase',letterSpacing:'.08em'}}>{key === 'txHash' ? 'Transaction hash' : key === 'address' ? 'Token contract' : key === 'creator' ? 'Creator wallet' : key}
+          <input value={value} onChange={event => setRecovery(current => ({...current,[key]:event.target.value}))} spellCheck="false" required style={{display:'block',width:'100%',boxSizing:'border-box',marginTop:'5px',padding:'11px 12px',borderRadius:'9px',border:'1px solid rgba(255,255,255,.16)',background:'rgba(0,0,0,.24)',color:'inherit',fontSize:'12px'}}/>
+        </label>)}
+        <button type="submit" disabled={recoveryBusy} style={{marginTop:'5px',padding:'11px 16px',border:0,borderRadius:'999px',fontWeight:800,cursor:recoveryBusy?'wait':'pointer'}}>{recoveryBusy ? 'VERIFYING ON BASE…' : 'RESTORE LAUNCH TO ARCHIVE'}</button>
+        {recoveryMessage && <p role="status" style={{fontSize:'13px',margin:'12px 0 0',overflowWrap:'anywhere'}}>{recoveryMessage}</p>}
+      </form>
       <div className="launched-grid">{records.map((item) => <article className="launched-card" key={item.address}>
         <div className="launched-card-head"><div className="launched-art">{item.image ? <img src={item.image} alt="" loading="lazy"/> : <Music size={24}/>}</div><div className="launched-card-title"><strong>{item.name}</strong><span>{'$' + item.symbol} · BASE</span></div><span className="launched-status">LIVE</span></div>
         {item.trackTitle && <div className="launched-track"><span>CLANKTUNE RELEASE</span><strong>{item.trackTitle}</strong>{item.artist && <small>{item.artist}</small>}{item.audioUrl && <audio controls preload="none" src={item.audioUrl}>Audio playback is not supported.</audio>}</div>}
