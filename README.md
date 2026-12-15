@@ -66,17 +66,14 @@ The upload endpoint accepts JPG and PNG files up to 1 MB and returns the resulti
 On-chain launches and other wallet actions are consequential and may spend funds or create irreversible transactions. Always verify the selected network, token details, fees, transaction simulation, and wallet prompt before signing. Never share a seed phrase or private key with the app or anyone else.
 
 
-## AI Music Studio (ACE-Step)
 
-The /studio page provides original text-to-music generation through the official ACE-Step v1.5 Hugging Face Space. The Space exposes an asynchronous REST API: POST /v1/music/generate, GET /v1/jobs/{job_id}, and GET /v1/audio. Cloudflare Pages Functions proxy requests.
+## Clanktune Rhythm
 
-The default upstream is https://ace-music-ace-step-v1-5.hf.space. Set ACESTEP_API_URL only when replacing it with another compatible ACE-Step REST API base URL. ACESTEP_API_KEY is optional and only needed if the chosen endpoint requires authentication. Do not expose credentials in browser code.
+The /studio page is now Clanktune Rhythm, a browser-based five-lane rhythm game inspired by classic music arcade games.
 
-Bind a Cloudflare KV namespace to this Pages project with the binding name MUSIC_KV. It stores hashed network-address counters for a soft limit of 3 generation requests per day per network address. Cloudflare KV is eventually consistent, so this is an abuse-control limit rather than a billing-grade quota.
+- Plays the original Clanktune soundtrack at /audio/clanktune-featured.mp3.
+- Five playable lanes support keyboard controls (D, F, Space, J, K) and touch controls on mobile.
+- Includes Easy, Normal, Hard, and Expert chart densities, timing judgments, score, combo, best combo, and accuracy.
+- Runs in the browser with no AI music generation service, GPU endpoint, API key, or generation quota.
 
-The integration uses the Turbo model, one result per request, MP3 output, and a 10–180 second duration range. The public Hugging Face Space runs on ZeroGPU and may be queued, unavailable, or subject to daily usage limits. Free access is not guaranteed to be always-on or unlimited. The generation API reports upstream errors instead of simulating completed audio.
-
-
-### Cloudflare Pages binding
-
-The AI Music Studio requires a Cloudflare Pages Functions KV namespace binding with the variable name `MUSIC_KV`. Bind it to the `MUSIC_KV` namespace in the Pages project settings, then redeploy the project.
+The chart is a built-in rhythm pattern synchronized to the selected soundtrack. Use music that Clanktune owns or has permission to distribute.
