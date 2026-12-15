@@ -767,3 +767,166 @@ body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
 @media(max-width:700px){.legal-nav{padding:0 17px}.legal-nav nav{gap:13px}.legal-nav nav a{font-size:10px}.legal-hero{padding:70px 20px 48px}.legal-hero h1{letter-spacing:-2.5px}.legal-index{gap:17px;justify-content:flex-start;overflow:auto;white-space:nowrap}.legal-index a{font-size:10px}.legal-document{grid-template-columns:1fr;gap:28px;padding:48px 20px}.legal-document-body p{font-size:11px}.legal-contact{padding:50px 20px 60px}.legal-footer{padding:20px;flex-wrap:wrap}.legal-footer span{order:3;width:100%}}
 
 .legal-state-note{max-width:760px;margin:0 0 35px;padding:15px 17px;border:1px solid #765d3a66;border-left:2px solid #c58b43;background:#c58b430d;color:#c6b8a4!important;font-size:11px!important;line-height:1.8}
+
+
+/* Desktop typography and layout refinement */
+@media (min-width: 761px) {
+  html { font-size: 16px; }
+  body, button, input, select, textarea {
+    font-family: Inter, "Segoe UI", system-ui, sans-serif;
+    font-kerning: normal;
+    text-rendering: optimizeLegibility;
+  }
+  body { line-height: 1.55; }
+  p, li, label, input, select, textarea, button, a, small, strong, span {
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+  .site-shell { padding-left: 248px; }
+  .site-shell > .nav {
+    width: 248px;
+    padding: 30px 20px 24px;
+  }
+  .site-shell > .nav .brand { margin-bottom: 42px; font-size: 17px; }
+  .site-shell > .nav .nav-links { gap: 9px; }
+  .site-shell > .nav .nav-links a {
+    min-height: 46px;
+    padding: 0 14px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .section-wrap {
+    width: min(100%, 1480px);
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: clamp(42px, 5vw, 88px);
+    padding-right: clamp(42px, 5vw, 88px);
+  }
+  .hero {
+    min-height: 650px;
+    grid-template-columns: minmax(0, .94fr) minmax(440px, 1.06fr);
+    gap: clamp(48px, 6vw, 96px);
+    padding-top: 82px;
+    padding-bottom: 92px;
+    background-size: 128px 128px;
+  }
+  .hero-copy { max-width: 650px; }
+  .hero h1 {
+    max-width: 720px;
+    margin: 28px 0 24px;
+    font-size: clamp(58px, 5.1vw, 82px);
+    line-height: 1.08;
+    letter-spacing: -.055em;
+    font-weight: 800;
+  }
+  .hero-lede, .hero-copy .hero-lede {
+    max-width: 560px;
+    font-size: 16px;
+    line-height: 1.85;
+    letter-spacing: -.01em;
+  }
+  .hero-note { font-size: 13px; line-height: 1.7; }
+  .hero-meta { font-size: 10px; letter-spacing: .12em; }
+  .eyebrow { font-size: 10px; letter-spacing: .13em; }
+  .agent-wrap { width: 100%; max-width: 620px; justify-self: end; }
+  .home-command-card .agent-window { padding: 0 26px 22px; }
+  .home-command-card .home-command-art { padding: 34px 12px 8px; }
+  .home-command-card .home-command-art h2 {
+    font-size: clamp(38px, 3.3vw, 52px);
+    line-height: 1.13;
+    letter-spacing: -.045em;
+  }
+  .home-command-card .home-command-art > p {
+    max-width: 390px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .tools-section, .market-section, .simple-section {
+    padding-top: 92px;
+    padding-bottom: 96px;
+  }
+  .section-heading h2, .market-head h2, .simple-section h2 {
+    font-size: clamp(30px, 2.5vw, 40px);
+    line-height: 1.2;
+    letter-spacing: -.04em;
+  }
+  .section-heading p, .market-head p, .section-intro {
+    max-width: 680px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .tools-section .section-heading { max-width: 820px; margin-bottom: 38px; }
+  .tools-section .feature-card {
+    grid-template-columns: 54px minmax(190px, .8fr) minmax(280px, 1.5fr) auto;
+    gap: 28px;
+    padding: 27px 12px;
+  }
+  .tools-section .feature-card h3 { font-size: 18px; line-height: 1.35; letter-spacing: -.025em; }
+  .tools-section .feature-card p { font-size: 14px; line-height: 1.75; }
+  .tools-section .feature-card button { font-size: 12px; }
+  .market-head { align-items: end; gap: 36px; }
+  .market-controls { gap: 28px; }
+  .market-tabs button, .view-all { font-size: 12px; }
+  .market-search { max-width: 440px; padding: 13px 16px; }
+  .market-search input { font-size: 13px; }
+  .market-status { font-size: 10px; letter-spacing: .1em; }
+  .token-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .token-card { min-height: 166px; padding: 20px; }
+  .token-identity strong { font-size: 14px; }
+  .token-identity small { font-size: 11px; }
+  .token-stats small { font-size: 10px; }
+  .token-stats strong { font-size: 12px; }
+  .token-bottom { font-size: 10px; }
+  .market-disclaimer { font-size: 9px; line-height: 1.6; }
+  .simple-section .section-intro { max-width: 700px; }
+  .analyzer-form { max-width: 820px; padding: 8px; }
+  .analyzer-form input { font-size: 14px; padding: 13px 15px; }
+  .analyzer-form button { min-height: 46px; padding: 0 22px; font-size: 12px; }
+  .analysis-result { max-width: 820px; padding: 26px; }
+  .analysis-result-head strong { font-size: 16px; }
+  .analysis-metrics strong { font-size: 14px; }
+  .footer { min-height: 110px; font-size: 10px; letter-spacing: .08em; }
+  .command-page-main {
+    width: min(100%, 1320px);
+    padding: 86px clamp(38px, 4.5vw, 76px) 100px;
+    grid-template-columns: minmax(260px, .72fr) minmax(520px, 1.28fr);
+    gap: clamp(42px, 5vw, 78px);
+  }
+  .command-page-intro { position: sticky; top: 52px; }
+  .command-page-intro h1 {
+    margin: 28px 0 22px;
+    font-size: clamp(58px, 5vw, 76px);
+    line-height: 1.03;
+    letter-spacing: -.055em;
+  }
+  .command-page-intro > p { max-width: 420px; font-size: 15px; line-height: 1.85; }
+  .command-trust { font-size: 12px; line-height: 1.6; }
+  .command-workspace { display: grid; gap: 18px; }
+  .command-music-player, .wallet-dashboard { padding: 24px; border-radius: 18px; }
+  .command-music-head h2 { font-size: 25px; line-height: 1.25; }
+  .wallet-dash-head h2 { font-size: 24px; }
+  .wallet-dashboard p, .wallet-dashboard label, .wallet-dashboard small { line-height: 1.65; }
+  .wallet-dashboard input, .wallet-dashboard select { min-height: 44px; font-size: 13px; }
+  .wallet-dashboard button { font-size: 12px; }
+  .agent-window { padding: 0 24px 22px; }
+  .agent-builder { padding: 20px; gap: 15px; }
+  .agent-builder label { font-size: 12px; gap: 8px; }
+  .agent-builder input, .agent-builder textarea, .agent-builder select { min-height: 42px; padding: 11px 12px; font-size: 13px; }
+  .builder-heading strong { font-size: 14px; }
+  .builder-heading span, .optional-label { font-size: 9px; }
+  .builder-actions button { min-height: 42px; padding: 0 18px; font-size: 11px; }
+  .command-page-note { font-size: 10px; letter-spacing: .1em; }
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .site-shell { padding-left: 218px; }
+  .site-shell > .nav { width: 218px; }
+  .hero { grid-template-columns: minmax(0, 1fr) minmax(330px, .95fr); gap: 34px; }
+  .hero h1 { font-size: clamp(48px, 5vw, 62px); letter-spacing: -.05em; }
+  .command-page-main { grid-template-columns: minmax(210px, .65fr) minmax(0, 1.35fr); gap: 32px; padding-left: 28px; padding-right: 28px; }
+  .tools-section .feature-card { grid-template-columns: 44px minmax(150px, .8fr) minmax(180px, 1.4fr) auto; gap: 16px; }
+  .token-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Consistent readable text rhythm across all screen sizes */
+h1, h2, h3, h4 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+button, input, select, textarea { letter-spacing: 0; }
