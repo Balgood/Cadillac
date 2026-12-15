@@ -959,7 +959,7 @@ export default function App() {
     symbol: deploymentDraft.symbol.trim().toUpperCase(),
     ...(deploymentDraft.image.trim() ? { image: deploymentDraft.image.trim() } : {}),
     metadata: {
-      description: ['Launched via Clanktune — The Onchain Music Launchpad.', 'Clanktune brings music and onchain creativity together on Base.', deploymentDraft.description.trim().replace(/https?:\/\/ik\.imagekit\.io\/\S+/gi, '').replace(/^\s*(?:Track|Artist|Listen)\s*:.*$/gim, '').trim()].filter(Boolean).join('\\n\\n'),
+      description: 'Launched ON Clanktune',
       socialMediaUrls: deploymentDraft.socialUrl.trim() ? [{ platform: 'x', url: deploymentDraft.socialUrl.trim() }] : [],
       auditUrls: []
     },
@@ -1003,7 +1003,7 @@ export default function App() {
         const salt = keccak256(stringToBytes(walletAddress.toLowerCase() + ':' + Date.now() + ':' + Math.random()));
         const params = {
           name: deploymentDraft.name.trim(), symbol: deploymentDraft.symbol.trim().toUpperCase(),
-          logo: deploymentDraft.image.trim(), description: deploymentDraft.description.trim(),
+          logo: deploymentDraft.image.trim(), description: 'Launched ON Clanktune',
           socials: { twitter: deploymentDraft.socialUrl.trim(), telegram: '', discord: '', website: '', farcaster: '' },
           creatorFeeRecipient: walletAddress, creatorTaxBps: 0, buybackEnabled: false, expectedEconomics: zeroHash, salt
         };
@@ -1077,7 +1077,7 @@ export default function App() {
       setDeploymentStage('complete');
       if (result.address && submittedHash) {
         try {
-          const archiveResponse = await fetch('/api/launches', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: result.address, txHash: submittedHash, creator: walletAddress, name: deploymentDraft.name.trim(), symbol: deploymentDraft.symbol.trim().toUpperCase(), image: deploymentDraft.image.trim(), description: 'Launched via Clanktune — The Onchain Music Launchpad.', trackTitle: songTitle.trim(), artist: songArtist.trim(), audioUrl: songUrl }) });
+          const archiveResponse = await fetch('/api/launches', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: result.address, txHash: submittedHash, creator: walletAddress, name: deploymentDraft.name.trim(), symbol: deploymentDraft.symbol.trim().toUpperCase(), image: deploymentDraft.image.trim(), description: 'Launched ON Clanktune', trackTitle: songTitle.trim(), artist: songArtist.trim(), audioUrl: songUrl }) });
           const archivePayload = await archiveResponse.json().catch(() => ({}));
           if (!archiveResponse.ok) throw new Error(archivePayload.error || 'Launch archive could not save this token.');
           setLaunchArchiveStatus('Saved to the Clanktune launch archive.');
