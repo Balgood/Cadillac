@@ -68,8 +68,8 @@ function normalizeToken(t, i) {
   const lineValue = label => descriptionLines.find(line => line.trim().toLowerCase().startsWith(label.toLowerCase() + ':'))?.slice(descriptionLines.find(line => line.trim().toLowerCase().startsWith(label.toLowerCase() + ':')).indexOf(':') + 1).trim() || '';
   const listenUrl = lineValue('Listen') || lineValue('Audio') || lineValue('Track URL');
   const audioUrl = typeof audioCandidate === 'string' && audioCandidate.startsWith('https://') ? audioCandidate : (listenUrl.startsWith('https://') ? listenUrl : null);
-  const trackTitle = lineValue('Track') || name;
-  const artist = lineValue('Artist');
+  const trackTitle = valueAt(t, ['trackTitle','metadata.trackTitle']) || lineValue('Track') || name;
+  const artist = valueAt(t, ['artist','metadata.artist']) || lineValue('Artist');
   const parsedDate = date ? new Date(date).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Base';
   return {
     name,
@@ -876,7 +876,7 @@ export default function App() {
     symbol: deploymentDraft.symbol.trim().toUpperCase(),
     ...(deploymentDraft.image.trim() ? { image: deploymentDraft.image.trim() } : {}),
     metadata: {
-      description: ['Launched via Clanktune — The Onchain Music Launchpad.', 'Clanktune brings music and onchain creativity together on Base.', deploymentDraft.description.trim()].filter(Boolean).join('\\n\\n'),
+      description: ['Launched via Clanktune — The Onchain Music Launchpad.', 'Clanktune brings music and onchain creativity together on Base.', deploymentDraft.description.trim().replace(/https?:\\/\\/ik\\.imagekit\\.io\\/\\S+/gi, '').replace(/^\\s*(?:Track|Artist|Listen)\\s*:.*$/gim, '').trim()].filter(Boolean).join('\\n\\n'),
       socialMediaUrls: deploymentDraft.socialUrl.trim() ? [{ platform: 'x', url: deploymentDraft.socialUrl.trim() }] : [],
       auditUrls: []
     },
