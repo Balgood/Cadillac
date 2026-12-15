@@ -1217,3 +1217,16 @@ button, input, select, textarea { letter-spacing: 0; }
     font-size: 7px;
   }
 }
+
+
+/* Token scanner market intelligence */
+.scanner-market{margin-top:18px;padding:16px;border:1px solid #302a3b;border-radius:9px;background:#0b090f}
+.scanner-market-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.scanner-market-head strong{font-size:12px;color:#f2edf8}
+.scanner-market-head span{font:8px 'DM Mono';letter-spacing:.7px;color:#8e8795}
+.scanner-market-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.scanner-market-grid small,.scanner-market-grid strong{display:block}
+.scanner-market-grid small{font:8px 'DM Mono';color:#8e8795}
+.scanner-market-grid strong{margin-top:6px;font-size:11px;overflow-wrap:anywhere;color:#eee8f5}
+.scanner-market>a{display:inline-flex;margin-top:15px;color:#c3a4ff;text-decoration:none;font-size:10px}
+@media(max-width:760px){.scanner-market{padding:13px}.scanner-market-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.scanner-market-head span{font-size:7px}}
